@@ -149,3 +149,77 @@ add what is currently detected.
 #### S17 - S28
 Not yet inspected.
 
+❯ #### Cherrypick commit(s) into other repo
+I want a _cherrypick to `base/base`_ action when in the commit list where we already can do cherry picks.
+It would then apply the commit(s) as patch(es) to `base/base`.
+The function shall be generic, as `base/base` is just my usecase, but rather be _to other repo_.
+It would allow remote or local pathes. Local pathes can be picked.
+
+#### File/Folder picker
+A bit like the `@file` autocompletion of claude: you write the path and it displays all files and folders in that path if it ends with `/`, or files containing that if not.
+Tab autocompletes the file as you expect up until it's unclear which to choose, which would again show the possibilities to choose below.
+Choosing a possibility puts that into the path box for continued editing (looking at you Paseo, hrmpf!) instead of submitting.
+`ctrl` (win) / `cmd` (mac) + Enter submits.
+
+#### S00 Common chrome
+- we should somehow also display the git worktree. that's even more important than `paseo`.
+
+#### S29 Confirm dialog (reusable overlay)
+- _The ~~safe~~_ **no-op** _choice (Cancel) is always preselected and on the right, so a careless `⏎` does nothing._
+- Unselected button: + text color
+
+#### S01 Dashboard (start screen)
+- `! Unfinished rebase: feature/polls onto deploy4, stopped at 3/4 (abc123de).   ⏎ resume   A abort`
+  - the `⏎ resume` is a bad choice here (it conflicts with the list below), use `c continue`
+  - this is the exception to the global "keyboard shortcuts go to the footer" rule.
+- The _Actions_ should be in the footer, like all keyboard commands. If needed make the footer multi-line.
+- arrow keys would also switch the pane as expected, not only `tab`.
+
+#### S12a Excerpt file content (inside the editor)
+- Change first line to `%%%%%%% excerpt of bot/polls.py:32-54 via Gait (PID 4711), this line is not written back`
+
+#### S17 Switching to continue mode (TUI exit message)
+- shell commands should be formatted _"like a `<code>` section"_: Bright-gray font on black background.
+  - generally throughout the TUI.
+- _unresolved_ text + its list shall be red text
+
+#### S18 gait continue output (non-interactive, AI friendly)
+- _unresolved_ text + its list shall be red text
+- _resolved and committed_: line shall be green.
+- commits shall be commit colored.
+- _fast-forwarded_ (deep) blue
+- _done_: green
+
+#### S19 Resume prompt
+- no-tty detection shall print error and exit (similar to S18; listing commands)
+
+#### S20 Recent commits
+- `⏎ details` would not loose the selection state.
+- Also construct a screen for merge commit + other branch
+  - merge commits are dimm, too.
+  - the merge commit would be a expandable thingo then showing the other commits (since previous merge)
+
+#### S23 Fetch all
+- you can select a remote, and press enter to see the changes there.
+  - that would be a commit list, and then the usual "what is in that commit" stuff
+  - for errors it would show the whole error on enter
+
+#### Generally:
+- moving into something and eventually back out should not loose state. (via S20)
+- write state to disk (via S20)
+- When selecting an impossible option, show why it's impossible. Usually a banner at the bottom is the place for this. (via S23)
+
+#### Open points
+- _The spec's ## v1 section ends at "It should", so v1 scope isn't covered beyond "TUI app"._: that's fine.
+- _backup tag name format_: `bak/<full commit sha1>`
+- _S17-S28_: This change.
+
+#### Verification
+- instead of `ai/plans/tou-mocks.md` write a HTML displayer, where I can test the keyboard navigation.
+  - screens would just be as in the tui-mocks; one `<pre>` per screen.
+  - toggle for `--color=always` / `--color=never`
+  - toggle for TTL
+  - toggle to show all screens (default) with headlines, instead of interactive navigation.
+  - navigation adds anchors to the url to have history.back() support (not that we'd use that)
+  - show colors etc.; probably a terminal parser lib on that pre which parses & applies the escape codes.
+

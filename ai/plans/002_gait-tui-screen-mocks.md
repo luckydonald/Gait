@@ -4,51 +4,69 @@
 
 `ai/initial.md` describes Gait, a standalone TUI that replaces PyCharm for merging, rebasing and conflict resolution.
 Before any implementation, we want a visual agreement on every screen the spec mentions.
-This plan is that deliverable: one text mock per screen/view, with styling notes underneath where plain text can't express it.
-No code, no library choice.
+This plan holds one text mock per screen/view, with styling notes underneath where plain text can't express it.
+No Gait code, no library choice for Gait itself.
 
-After approval, the only action is to save this plan into the repo as `ai/plans/tui-mocks.md` and commit it per `/commit-with-lplp-style`.
+After approval, the mocks become an interactive HTML viewer (see **Deliverable**), so keyboard navigation and colors can be tried out.
 
-Revision 2 applies the review of S01–S16, S17–S28 only got the convention changes so far.
+Revision 3 applies the review of all screens, plus cross-repo cherry-picks (S22a) and a path picker (S30).
 
 ## Conventions used in all mocks
 
+### Wording
+
 - Example repo: `~/Documents/programming/Python/DockerTgBot`, main branch `deploy4`, branch to merge `feature/polls`.
-- Wording rule from the spec: never "ours/theirs" or "mine/theirs".
-  The UI always names the real branches, with a role tag:
+- Never "ours/theirs" or "mine/theirs", the UI always names the real branches with a role tag:
   - `(main)`: the main branch we merge into, e.g. `deploy4 (main)`.
-  - `(destination)`, short `(dest.)`: what we merge into, when that isn't the main branch (other checkout, CLI flags, cherry-pick target, …).
+  - `(destination)`, short `(dest.)`: what we merge into when that isn't the main branch (other checkout, CLI flags, cherry-pick target, …).
   - `(branch)`: the branch that gets merged/rebased, e.g. `feature/polls (branch)`, `base/base (branch)`.
 - On narrow terminals branch names get `…`-shortened first (`feature/po… (branch)`), the role tag is never shortened.
-- The git term for a diff block is **hunk**, used throughout.
+- The git term for a diff block is **hunk**.
 - _Whole file_ (never "full file") for anything acting on a complete file.
-- Colors stay consistent across screens:
-  - main/destination name and side: **blue**.
-  - branch name and side: **magenta**.
-  - added lines: green background, removed lines: red background.
-  - ✓ green, ✗ red, ✎ yellow, ⟳ yellow, dimmed text = already applied / not relevant.
+- Backup tags are `bak/<full commit sha1>` of the tip before the operation.
+  The mocks write them shortened as `bak/feed42e1…` for width only.
+
+### Colors and styles
+
+- main/destination name and side: **blue**, branch name and side: **magenta**.
+- Commit shas: **yellow** (git's own convention), everywhere.
+- Shell commands and code-like snippets (`gait continue`, paths in instructions): bright grey on black, like a `<code>` span.
+- Added lines: green background, removed lines: red background.
+- ✓ green, ✗ red, ✎ yellow, ⟳ yellow, dimmed text = already applied / not relevant.
 - File states, always written after the name and colored like their icon: `✗` unresolved conflict, `✎` edited by you in this resolution, `✓` resolved or applied cleanly.
-- Lists: the selected row has a `•` marker and a colored background (the marker is not `▸`, which would read like a foldable tree node).
+- Lists: the selected row has a `•` marker and a colored background (not `▸`, which reads like a foldable node).
+  `▸`/`▾` are only used for really expandable rows (merge commits in S20a, folders).
 - All views showing file content have syntax highlighting where the file type is known, toggled with `h`.
-- Key hints in the footer are always the active keys of the current screen, including the actions for the currently selected item.
-- `?` opens the help overlay (S27) on every screen, `esc` goes back one page, `q` quits (asks if an operation is in progress).
-- Long content (commit lists, file lists, logs) scrolls: `↑↓` by 3 lines, `PgUp/PgDn` by a page minus one line, so at least one line stays visible from before.
-  Where a view follows progress, it auto-scrolls until the user scrolls manually, `End` resumes following.
+
+### Keys and behavior
+
+- All keyboard commands live in the footer, which grows to several lines when needed.
+  Only exception: the resume banner in S01 carries its own keys.
+- `?` opens the help overlay (S27) on every screen, `esc` goes back one page, `q` quits (asks via S29 if an operation is in progress).
+- Long content scrolls: `↑↓` by 3 lines, `PgUp/PgDn` by a page minus one line, so at least one line stays visible from before.
+  Views following progress auto-scroll until the user scrolls manually, `End` resumes following.
+- Going into a page and back out never loses state: selection, multi-selection, scroll position, filter, expanded rows, browser mode and directory.
+  This UI state is also written to disk (`.git/.gait/ui.json`, not removed by the cleanup of an operation), so it survives a restart.
+- Choosing an impossible option doesn't silently do nothing: a red banner above the footer says why, e.g. `Fast-forward only is not possible: deploy4 and origin/deploy4 diverged (1 local, 3 incoming commits).`
+  It disappears on the next key press.
 
 ### S00 Common chrome
 
 ```text
- Gait  ~/…/Python/DockerTgBot  ⎇ deploy4 (main)  ↑0 ↓3 origin/deploy4  paseo ✓              ? help
+ Gait  ~/…/Python/DockerTgBot  ⌂ worktree DTB-polls  ⎇ feature/polls (branch)  paseo polls ✓    ? help
 ────────────────────────────────────────────────────────────────────────────────────────────────────
                                                                                                     
                                        …screen body…                                                
                                                                                                     
 ────────────────────────────────────────────────────────────────────────────────────────────────────
+ ! red banner for impossible choices, only when needed                                              
  ↑↓ move   ⏎ open   space select   esc back   q quit
 ```
 
 - Title bar: inverted (light on dark grey), `Gait` bold.
-- `paseo ✓` green when detected, `paseo –` dim grey when not found.
+- Segment order by importance: repo, checkout, branch, paseo.
+  - `⌂ main checkout` in the main repo dir, `⌂ worktree DTB-polls` inside a git worktree (bold, since it's easy to forget where you are).
+  - `paseo polls ✓` names the paseo workspace of this checkout, `paseo –` dim when paseo isn't found, segment dropped when narrow.
 - During an operation the title bar gets a yellow segment, e.g. `REBASE 3/4 feature/polls → deploy4`.
 
 ### S29 Confirm dialog (reusable overlay)
@@ -58,7 +76,7 @@ Used for every destructive or risky action (abort, force rewrite, discard edits,
 ```text
  ┌ Abort rebase? ──────────────────────────────────────────────────┐
  │                                                                 │
- │  feature/polls is reset to bak/feature/polls/… (feed42).        │
+ │  feature/polls is reset to bak/feed42e1… .                      │
  │  deploy4 is untouched. Manual resolutions so far are lost.      │
  │                                                                 │
  │            ╭────────────╮    ┏━━━━━━━━━━━━━━┓                   │
@@ -68,12 +86,36 @@ Used for every destructive or risky action (abort, force rewrite, discard edits,
  └─────────────────────────────────────────────────────────────────┘
 ```
 
-- The safe choice (Cancel) is always preselected and on the right, so a careless `⏎` does nothing.
+- The no-op choice (Cancel) is always preselected and on the right, so a careless `⏎` does nothing.
   `←` moves to the destructive button, `⏎` triggers the selected one, `esc` = Cancel.
 - Destructive button red, Cancel green.
-- Selected button: filled background in its color + outline + `●` marker.
-  Unselected button: outline in its color only, no fill, no marker.
-- Frame color follows the destructive color (red) for destructive dialogs, neutral otherwise.
+- Selected button: filled background in its color + outline + `●` marker, text in a contrasting color.
+- Unselected button: outline and text in its color, no fill, no marker.
+- Frame red for destructive dialogs, neutral otherwise.
+
+### S30 Path picker (reusable overlay)
+
+Used wherever a local path is entered, e.g. the target repo in S22a.
+
+```text
+ ┌ Target repository ──────────────────────────────────────────────────────┐
+ │ path  ~/Documents/programming/ba█                                       │
+ │ ─────────────────────────────────────────────────────────────────────── │
+ │ •  base/                    git repo ✓  branch mane                     │
+ │    bash-scripts/            git repo ✓  branch main                     │
+ │    Python/DockerTgBot-bak/  not a git repo                              │
+ │                                                                         │
+ └─────────────────────────────────────────────────────────────────────────┘
+  type to filter   tab complete   ↑↓ choose   ⏎ take into path   ⌘⏎ / ctrl⏎ submit   esc cancel
+```
+
+- Path ending in `/`: lists all files and folders in it.
+  Otherwise: lists entries of the parent dir containing the typed fragment (here `ba`), matching part bold.
+- `tab` completes up to the longest unambiguous prefix (`ba` → `ba`, nothing unique, list stays; `bas` → `base/`), like a shell.
+- `⏎` on a list entry puts it into the path box for further editing, it never submits.
+- `⌘⏎` (macOS) / `ctrl⏎` (Windows, Linux) submits the path box.
+- In repo pickers, entries that aren't git repos are dim, submitting one shows the red reason banner.
+- A git URL (`git@…`, `https://…`) in the box replaces the list with `remote URL, will be cloned into a temp dir`.
 
 ## Main menu
 
@@ -82,9 +124,9 @@ Used for every destructive or risky action (abort, force rewrite, discard edits,
 `gait` or `gait <path>` opens this.
 
 ```text
- Gait  ~/…/Python/DockerTgBot  ⎇ deploy4 (main)  ↑0 ↓3 origin/deploy4  paseo ✓              ? help
+ Gait  ~/…/Python/DockerTgBot  ⌂ main checkout  ⎇ deploy4 (main)  ↑0 ↓3 origin  paseo ✓      ? help
 ────────────────────────────────────────────────────────────────────────────────────────────────────
- ! Unfinished rebase: feature/polls onto deploy4, stopped at 3/4 (abc123de).   ⏎ resume   A abort  
+ ! Unfinished rebase: feature/polls onto deploy4, stopped at 3/4 (abc123de).   c continue   A abort 
 ────────────────────────────────────────────────────────────────────────────────────────────────────
  Worktrees / workspaces                         │ Recent commits on deploy4                          
  • deploy4          (main)    .                 │  9f8e7d  11-27  [bot] Fixed /start for groups.     
@@ -92,45 +134,42 @@ Used for every destructive or risky action (abort, force rewrite, discard edits,
    fix/login        ↑1 ↓0  ✗  ../DTB-login      │  7c7c7c  11-26  [base] mcp: Updated bugsink.       
    base/base        remote    –                 │  …                                                 
                                                 │                                                    
- Actions                                        │                                                    
-  r  Rebase + fast-forward a branch into main   │                                                    
-  m  Merge a branch into main                   │                                                    
-  b  Merge in / rebase onto base/base           │                                                    
-  c  Recent commits (rename, cherry-pick)       │                                                    
-  w  Worktrees & paseo workspaces               │                                                    
-  f  git fetch --all                            │                                                    
-  p  git pull                                   │                                                    
+                                                │                                                    
 ────────────────────────────────────────────────────────────────────────────────────────────────────
- ↑↓ move   ⏎ open   r m b c w f p   tab switch pane   q quit
+ r rebase+ff into main   m merge into main   b base/base   l commits   w worktrees & workspaces
+ f fetch --all   p pull   ↑↓ move   ←→/tab switch pane   ⏎ open   ? help   q quit
 ```
 
-- The `!` banner (yellow background) shows when there is something to resume:
+- The banner (yellow background) shows when there is something to resume:
   - Gait state in `.git/.gait/` (own paused operation).
   - Plain git state of an operation not started by Gait (rebase, merge, cherry-pick or revert in progress, unmerged paths in the index).
-    Then it reads `! git rebase in progress (not started by Gait), 2 conflicting files.   ⏎ resolve in Gait   A abort`, and `⏎` adopts it into the conflict resolve mode (S06).
+    Then it reads `! git rebase in progress (not started by Gait), 2 conflicting files.   c resolve in Gait   A abort`, and `c` adopts it into the conflict resolve mode (S06).
+- Because `c` belongs to the banner, the commits action moved to `l` (log).
 - `↑4 ↓3` = ahead/behind the main branch, `✗` red = dirty worktree.
 - `⏎` on the commits pane opens S01a fullscreen, `⏎` on a branch opens its commits in S01a too.
 
 ### S01a Commits fullscreen → commit → files
 
-Step 1, the commits pane taken fullscreen (same list as S20, without the selection column when not opened from `c`):
+Step 1, the commits pane taken fullscreen (same list as S20, without the selection column when not opened from `l`):
 
 ```text
- Gait  ~/…/Python/DockerTgBot  ⎇ deploy4 (main)                                             ? help
+ Gait  ~/…/Python/DockerTgBot  ⌂ main checkout  ⎇ deploy4 (main)                            ? help
 ────────────────────────────────────────────────────────────────────────────────────────────────────
- Commits on deploy4                                                                   / filter      
+ Commits on deploy4                                                                                 
                                                                                                     
  • 9f8e7d  11-27 09:12  Lucky Lucy   [bot] Fixed /start for groups.                                 
    1a2b3c  11-26 22:40  Lucky Lucy   ai: updated prompt                                             
    7c7c7c  11-26 18:03  Lucky Lucy   [base] mcp: Updated bugsink.                                   
    …                                                                                                
 ────────────────────────────────────────────────────────────────────────────────────────────────────
- ↑↓ move   ⏎ commit details   esc back
+ ↑↓ move   ⏎ commit details   / filter   esc back
 ```
 
-Step 2, `⏎` on a commit shows its details (layout of S07, header + message + stat):
+Step 2, `⏎` on a commit shows its details:
 
 ```text
+ Gait  ~/…/Python/DockerTgBot  ⌂ main checkout  ⎇ deploy4 (main)                            ? help
+────────────────────────────────────────────────────────────────────────────────────────────────────
  9f8e7d1c   [bot] Fixed /start for groups.                                                          
  Lucky Lucy · 2026-11-27 09:12 CET · parent 1a2b3c                                                  
                                                                                                     
@@ -139,7 +178,7 @@ Step 2, `⏎` on a commit shows its details (layout of S07, header + message + s
    bot/handlers/start.py      +6 −2                                                                 
    tests/test_start.py        +14                                                                   
 ────────────────────────────────────────────────────────────────────────────────────────────────────
- ⏎ changed files   d whole diff (S07)   esc back
+ ⏎ changed files (S08)   d whole diff (S07)   esc back
 ```
 
 Step 3, `⏎` again opens the file browser (S08) in `commit` mode for that commit.
@@ -147,7 +186,7 @@ Step 3, `⏎` again opens the file browser (S08) in `commit` mode for that commi
 ### S02 Worktrees & paseo workspaces
 
 ```text
- Gait  ~/…/Python/DockerTgBot  ⎇ deploy4 (main)  paseo ✓                                    ? help
+ Gait  ~/…/Python/DockerTgBot  ⌂ main checkout  ⎇ deploy4 (main)  paseo ✓                   ? help
 ────────────────────────────────────────────────────────────────────────────────────────────────────
  Worktrees & workspaces                                                                             
                                                                                                     
@@ -175,7 +214,7 @@ Step 3, `⏎` again opens the file browser (S08) in `commit` mode for that commi
 Same screen for `r` (rebase+ff) and `m` (merge), only the steps list differs.
 
 ```text
- Gait  ~/…/Python/DockerTgBot  ⎇ deploy4 (main)  paseo ✓                                    ? help
+ Gait  ~/…/Python/DockerTgBot  ⌂ main checkout  ⎇ deploy4 (main)  paseo ✓                   ? help
 ────────────────────────────────────────────────────────────────────────────────────────────────────
  Rebase + fast-forward                                                       tab: switch to Merge   
                                                                                                     
@@ -184,7 +223,7 @@ Same screen for `r` (rebase+ff) and `m` (merge), only the steps list differs.
    Target tip                    deploy4 @ 9f8e7d   ! 3 behind origin/deploy4   f fetch & pull first
                                                                                                     
  Steps                                                                                              
-   1  Backup tag     bak/feature/polls/…  via scripts/tag_backup.py                                 
+   1  Backup tag     bak/feed42e1…  via scripts/tag_backup.py                                       
    2  Rebase         4 commits of feature/polls onto deploy4                                        
                      ai/prompt.md: auto-resolve (deploy4 version + appended prompts)                
    3  Fast-forward   move deploy4 to the rebased feature/polls tip (ff-only, nothing dropped)       
@@ -199,8 +238,7 @@ Same screen for `r` (rebase+ff) and `m` (merge), only the steps list differs.
 
 - Merge variant replaces steps 2–3 with `2  Merge  feature/polls into deploy4 (one merge commit, ai/prompt.md auto-resolve)`.
 - When the target is not the main branch, the second row reads `Destination (dest.)`.
-- Branch names in their role colors (blue main, magenta branch).
-- `!` lines yellow.
+- `!` lines yellow, `gait continue` in code style.
 
 ### S04 base/base direction picker
 
@@ -219,13 +257,13 @@ The recommendation comes from the branch history:
  │  • Merge base/base into deploy4  (recommended)                  │
  │    Rebase deploy4 onto base/base                                │
  │                                                                 │
- │  ⏎ continue to setup (S03)        esc cancel                    │
  └─────────────────────────────────────────────────────────────────┘
+  ↑↓ choose   ⏎ continue to setup (S03)   esc cancel
 ```
 
 - The non-recommended option is grey.
 - Picking rebase after an existing merge asks via S29: `deploy4 already merged base/base in 4d4d4d, a rebase will most likely conflict`.
-  _Pending discussion, see Open points: whether Gait can re-apply the old merge resolutions automatically, which would change this warning._
+  _Pending discussion, see Open points._
 - In the following S03 the roles are: `base/base (branch)` merged into `deploy4 (main)`.
 
 ### S05a Commit preview (before the run)
@@ -233,7 +271,7 @@ The recommendation comes from the branch history:
 `⏎` in S03 shows what will be rebased (or merged), with the chance to edit messages up front.
 
 ```text
- Gait  ~/…/Python/DockerTgBot  ⎇ deploy4 (main)                                             ? help
+ Gait  ~/…/Python/DockerTgBot  ⌂ main checkout  ⎇ deploy4 (main)                            ? help
 ────────────────────────────────────────────────────────────────────────────────────────────────────
  Rebase 4 commits of feature/polls (branch) onto deploy4 (main)                                     
                                                                                                     
@@ -254,11 +292,11 @@ The recommendation comes from the branch history:
 ### S05 Progress
 
 ```text
- Gait  ~/…/Python/DockerTgBot  ⎇ (rebasing)  REBASE 3/200 feature/polls → deploy4           ? help
+ Gait  ~/…/Python/DockerTgBot  ⌂ main checkout  REBASE 3/200 feature/polls → deploy4         ? help
 ────────────────────────────────────────────────────────────────────────────────────────────────────
  Rebasing feature/polls onto deploy4                                     3 / 200    following ↓     
                                                                                                     
-  ✓  backup tag     bak/feature/polls/…                                                             
+  ✓  backup tag     bak/feed42e1…                                                                   
   ✓    1/200  c0ffee  [bot] polls: Added poll model.                                                
   ✓    2/200  deadbe  ai: updated prompt           ai/prompt.md auto-merged, 14 lines appended      
   ⟳    3/200  abc123  [bot] polls: Added timeout.                                                   
@@ -266,13 +304,14 @@ The recommendation comes from the branch history:
        5/200  1d1d1d  [bot] polls: Added /poll command.                                             
        …                                                                                            
 ────────────────────────────────────────────────────────────────────────────────────────────────────
- space pause after this commit   C pause + continue mode   A abort…   ↑↓ PgUp/PgDn scroll   End follow
+ space pause after this commit   C pause + continue mode   A abort…
+ ↑↓ PgUp/PgDn scroll   End follow
 ```
 
 - Auto-scrolls to keep the `⟳` line visible, `following ↓` turns into `paused scrolling, End to follow` after manual scrolling.
 - `space`: pauses after the current commit and lands on a paused screen with `space resume`, `C continue mode`, `A abort…`.
 - `C`: same pause, then exits into continue mode (S17).
-- `A`: opens S29, then undoes the whole operation: branch reset to its backup tag, main untouched (or restored, if already moved), `.git/.gait/` state removed.
+- `A`: opens S29, then undoes the whole operation: branch reset to its backup tag, main untouched (or restored, if already moved), `.git/.gait/` operation state removed.
   Also for operations adopted from plain git state (git's own `--abort`) and ones resumed via continue mode.
 - When a commit conflicts, the run stops on its own and opens S06, the line shows `✗ 2 files with conflicts`.
 - Auto-merged notes in dim green.
@@ -285,7 +324,7 @@ All pages S06–S16 are sub pages of the conflict "main menu", S06 is its landin
 ### S06 Conflict overview (landing page)
 
 ```text
- Gait  ~/…/Python/DockerTgBot  ⎇ (rebasing)  REBASE 3/4 feature/polls → deploy4              ? help
+ Gait  ~/…/Python/DockerTgBot  ⌂ main checkout  REBASE 3/4 feature/polls → deploy4           ? help
 ────────────────────────────────────────────────────────────────────────────────────────────────────
  CONFLICT   rebase commit 3 of 4          feature/polls (branch)  ──onto──▶  deploy4 (main)         
                                                                                                     
@@ -299,21 +338,22 @@ All pages S06–S16 are sub pages of the conflict "main menu", S06 is its landin
    bot/settings.py ✓          applied cleanly                                                       
                                                                                                     
 ────────────────────────────────────────────────────────────────────────────────────────────────────
- ⏎ browse files (S08)   o original commit diff (S07)   e edit message (S13)   C continue mode   A abort…   n continue rebase
+ ⏎ browse files (S08)   o original commit diff (S07)   e edit message (S13)
+ C continue mode   A abort…   n continue rebase   ↑↓ PgUp/PgDn scroll
 ```
 
-- The file list is a read-only summary, unresolved first; it scrolls like S05 (`↑↓`, `PgUp/PgDn`), `↓ 3 more` shows hidden rows.
+- The file list is a read-only summary, unresolved first; it scrolls like S05, `↓ 3 more` shows hidden rows.
 - `⏎` opens the file browser in `conflicts` mode.
 - Merge variant: header reads `CONFLICT   merge   feature/polls (branch) ──into──▶ deploy4 (main)`, and the commit block is replaced by `Merging 4 commits: c0ffee deadbe abc123 feed42` (`o` shows the combined branch diff).
 - Adopted plain git conflict: header `CONFLICT   git rebase (started outside Gait)`, same pages.
-- `n continue rebase` dim while any ✗ remains, then bold green.
+- `n continue rebase` dim while any ✗ remains (pressing it shows the red reason banner), then bold green.
 
 ### S07 Original commit diff
 
 What the commit changed back when it was made, including files that already applied.
 
 ```text
- Gait  ~/…/Python/DockerTgBot  REBASE 3/4 feature/polls → deploy4                           ? help
+ Gait  ~/…/Python/DockerTgBot  ⌂ main checkout  REBASE 3/4 feature/polls → deploy4           ? help
 ────────────────────────────────────────────────────────────────────────────────────────────────────
  abc123de   [bot] polls: Added timeout.                                                file 2 / 4   
  Lucky Lucy · 2026-11-20 14:02 CET · parent 77aa11 · 4 files, +31 −6                                
@@ -328,12 +368,12 @@ What the commit changed back when it was made, including files that already appl
   43        poll.save()                                                                             
   …                                                                                                 
 ────────────────────────────────────────────────────────────────────────────────────────────────────
- ←→ prev/next file   F7/⇧F7 next/prev hunk   ↑↓ PgUp/PgDn scroll   ⏎ open in diff viewer   h syntax   esc back
+ ←→ prev/next file   F7/⇧F7 next/prev hunk   ↑↓ PgUp/PgDn scroll
+ ⏎ open in diff viewer   h syntax   esc back
 ```
 
 - `←→` jump between files (no bracket keys, they need `alt` on a German layout).
 - `F7` on the last hunk of a file continues to the first hunk of the next file, `⇧F7` likewise backwards.
-- File header status colored: ✓ green, ✗ red.
 - Read-only view, pure `git show` style.
 
 ### S08 File browser (unified)
@@ -353,9 +393,9 @@ Only modes that apply are shown, e.g. no `worktree` without a second checkout, n
 `conflicts` mode, entered from S06:
 
 ```text
- Gait  ~/…/Python/DockerTgBot  REBASE 3/4 feature/polls → deploy4                           ? help
+ Gait  ~/…/Python/DockerTgBot  ⌂ main checkout  REBASE 3/4 feature/polls → deploy4           ? help
 ────────────────────────────────────────────────────────────────────────────────────────────────────
- [conflicts]  diff  staged  unstaged  main checkout  worktree              ✗ unresolved  ✎ edited  ✓ resolved
+ [conflicts]  diff  staged  unstaged  main checkout  worktree     ✗ unresolved  ✎ edited  ✓ resolved
                                                                                                     
  bot/                                                                                               
  •  polls.py ✗                  2/2 hunks open     +18 −4                                           
@@ -367,9 +407,9 @@ Only modes that apply are shown, e.g. no `worktree` without a second checkout, n
 `main checkout` mode, last visited directory restored:
 
 ```text
- Gait  ~/…/Python/DockerTgBot  REBASE 3/4 feature/polls → deploy4                           ? help
+ Gait  ~/…/Python/DockerTgBot  ⌂ main checkout  REBASE 3/4 feature/polls → deploy4           ? help
 ────────────────────────────────────────────────────────────────────────────────────────────────────
- conflicts  diff  staged  unstaged  [main checkout]  worktree              ✗ unresolved  ✎ edited  ✓ resolved
+ conflicts  diff  staged  unstaged  [main checkout]  worktree     ✗ unresolved  ✎ edited  ✓ resolved
  ~/…/DockerTgBot/bot/                                                                               
                                                                                                     
    ..                                                                                               
@@ -387,12 +427,11 @@ Only modes that apply are shown, e.g. no `worktree` without a second checkout, n
 - Selected row: `•` plus colored background (blue-grey), the filename keeps its state color.
 - File names colored like their state icon, unchanged files plain.
 - Single-entry directories collapse into one row: `migrations/0003/poll_timeout.sql`.
-- The legend sits right-aligned in the mode bar.
 
 ### S09 Diff file viewer
 
 ```text
- Gait  ~/…/Python/DockerTgBot  REBASE 3/4 feature/polls → deploy4                           ? help
+ Gait  ~/…/Python/DockerTgBot  ⌂ main checkout  REBASE 3/4 feature/polls → deploy4           ? help
 ────────────────────────────────────────────────────────────────────────────────────────────────────
  bot/polls.py ✗                                                hunk 1 of 2 open · 3 applied · F7 next
                                                                                                     
@@ -410,7 +449,8 @@ Only modes that apply are shown, e.g. no `worktree` without a second checkout, n
   44           return poll                                                                          
   45                                                                                                
 ────────────────────────────────────────────────────────────────────────────────────────────────────
- ↑↓/F7 hunk   ⏎ resolve… (S09a)   1 deploy4   2 feature/polls   3 both, deploy4 first   4 both, feature/polls first   e edit hunk   A whole file…   E edit whole file   h syntax
+ ↑↓/F7 hunk   ⏎ resolve… (S09a)   1 deploy4   2 feature/polls   3 both, deploy4 first
+ 4 both, feature/polls first   e edit hunk   A whole file…   E edit whole file   h syntax   PgUp/PgDn scroll
 ```
 
 - Plain and applied lines are padded so the code starts in the same column as inside the hunk box.
@@ -437,7 +477,8 @@ Only modes that apply are shown, e.g. no `worktree` without a second checkout, n
  │  42      poll.timeout = DEFAULT_TIMEOUT                                     │
  │  43      poll.save(commit=True)                                             │
  │  44      return poll                                                        │
- └ ↑↓ choose   ⏎ apply   esc cancel ────────────────────────────────────────────┘
+ └─────────────────────────────────────────────────────────────────────────────┘
+  ↑↓ choose   1-4 e pick directly   ⏎ apply   h syntax   esc cancel
 ```
 
 - Preview lines from the deploy4 side get a thin blue left bar, feature/polls lines a magenta one.
@@ -459,8 +500,7 @@ The same viewer, hunk 1 resolved with `4`, selected.
 ```
 
 - Resolved hunk frame turns green and thin, content without diff backgrounds.
-- `e edit` stays available on resolved hunks (spec: custom choice becomes "edit" once changed).
-- After resolving, the cursor auto-jumps to the next open hunk, S10's footer applies when navigating back to a resolved one.
+- After resolving, the cursor auto-jumps to the next open hunk, this footer applies when navigating back to a resolved one.
 
 ### S11 Whole file picker
 
@@ -474,8 +514,8 @@ The same viewer, hunk 1 resolved with `4`, selected.
  │    Edit whole file in editor (S12)                              │
  │                                                                 │
  │  2 open hunks would be decided, 3 applied hunks kept.           │
- │  ⏎ apply      esc cancel                                        │
  └─────────────────────────────────────────────────────────────────┘
+  ↑↓ choose   ⏎ apply   esc cancel
 ```
 
 - The labels never change, only the preselection: `Edit whole file in editor` is preselected once the file is ✎.
@@ -486,7 +526,7 @@ The same viewer, hunk 1 resolved with `4`, selected.
 Shown while an excerpt (hunk ±10 lines), the whole file or the commit message is open in an editor that returned right away (`pycharm <path>`, `code`, …).
 
 ```text
- Gait  ~/…/Python/DockerTgBot  REBASE 3/4 feature/polls → deploy4                           ? help
+ Gait  ~/…/Python/DockerTgBot  ⌂ main checkout  REBASE 3/4 feature/polls → deploy4           ? help
 ────────────────────────────────────────────────────────────────────────────────────────────────────
  Editing  bot/polls.py  lines 32–54  (hunk 1 ± 10 lines)                                            
                                                                                                     
@@ -502,6 +542,7 @@ Shown while an excerpt (hunk ±10 lines), the whole file or the commit message i
  ⏎ done, apply & clean up excerpt   r reopen editor   x discard edits…   C switch to continue mode
 ```
 
+- Paths in code style.
 - `● synced` blinks green briefly on each mirrored save.
 - `conflict markers left` yellow while >0, green `none` at 0.
 - `^C` here: first press shows `press ^C again within 1 s to quit Gait` in the footer, otherwise ignored.
@@ -517,7 +558,7 @@ Terminal editors (`nano`, `vim`, usually `$EDITOR`) take over the terminal, so t
 ### S12a Excerpt file content (inside the editor)
 
 ```python
-%%%%%%% Gait excerpt of bot/polls.py lines 32–54 via Gait (PID 4711), these %%%%%%% lines are not written back
+%%%%%%% excerpt of bot/polls.py:32-54 via Gait (PID 4711), this line is not written back
 def create_poll(chat_id, question):
     poll = Poll(chat_id=chat_id, question=question)
 <<<<<<< deploy4 (main)
@@ -529,15 +570,13 @@ def create_poll(chat_id, question):
     poll.save()
 >>>>>>> feature/polls (branch) abc123de
     return poll
-%%%%%%% end of Gait excerpt
+%%%%%%% end of excerpt, this line is not written back
 ```
 
-- The header and footer line start at column 0, in the git conflict marker style, and are stripped when mirroring back.
-- The excerpt keeps the original file's extension, which is only for the editor's syntax highlighting, no language guessing involved.
-  A unified-diff/`@@@` combined-diff format would avoid even that, but then the excerpt is no longer the code itself and can't be mirrored 1:1 or edited naturally.
+- Header and footer start at column 0, in the git conflict marker style, and are stripped when mirroring back.
+- The excerpt keeps the original file's extension, only for the editor's syntax highlighting.
 - The `|||||||` part is git's _diff3_ conflict style: it shows the lines as they were in the common ancestor, the commit both sides started from.
   Here it shows deploy4 changed `save()` to `save(commit=True)` and feature/polls only inserted the timeout line, so "both" is clearly right.
-  Without it you only see the two results and have to guess who changed what.
 
 ### S13 Commit message & metadata file
 
@@ -565,7 +604,7 @@ Polls now close after DEFAULT_TIMEOUT seconds.
 ```
 
 - `№3` is the commit's position within this rebase.
-- No `#` escaping: Gait parses this file itself, strips only the leading `%% … %%` lines and the trailing attribute table, and commits the rest verbatim (no git comment stripping).
+- No `#` escaping: Gait strips only the leading `%% … %%` lines and the trailing attribute table, and commits the rest verbatim.
 - Commit values: original commit's committer if it differs from the author, otherwise `git config user.*` and now.
 - Merge variant: the two rebase lines become `%% Merging branch 'feature/polls' into 'deploy4' %%`.
 
@@ -584,7 +623,7 @@ Back in S06 after the file was saved, the commit block shows the pending edit.
 ### S16 Repo file viewer
 
 ```text
- Gait  ~/…/Python/DockerTgBot  REBASE 3/4 feature/polls → deploy4                           ? help
+ Gait  ~/…/Python/DockerTgBot  ⌂ main checkout  REBASE 3/4 feature/polls → deploy4           ? help
 ────────────────────────────────────────────────────────────────────────────────────────────────────
  bot/main.py   (unchanged in this commit)                                          line 1 / 212     
                                                                                                     
@@ -593,11 +632,11 @@ Back in S06 after the file was saved, the commit block shows the pending edit.
    3                                                                                                
    …                                                                                                
 ────────────────────────────────────────────────────────────────────────────────────────────────────
- ↑↓ PgUp/PgDn scroll   g/G top/bottom   / search   h syntax highlighting   E open in editor   d diff view (if changed)   esc back
+ ↑↓ PgUp/PgDn scroll   g/G top/bottom   / search   h syntax highlighting
+ E open in editor   d diff view (if changed)   esc back
 ```
 
 - `h` toggles syntax highlighting, same key in S07, S09, S09a.
-- For changed files, `d` switches to S09.
 - (S15, the separate repo file browser, is now the `main checkout`/`worktree` mode of S08.)
 
 ## `continue` mode
@@ -617,6 +656,9 @@ Fix the files with any tool, then run:   gait continue
 Back to the interactive resolver:        gait resolve
 Give up and restore the backup tag:      gait abort
 ```
+
+- `unresolved` and its file list red.
+- Shell commands and paths in code style, sha yellow, branch names in role colors.
 
 ### S18 `gait continue` output (non-interactive, AI friendly)
 
@@ -642,7 +684,14 @@ gait: done. Run `gait cleanup feature/polls` or `gait` for the interactive clean
 exit code 0
 ```
 
-- Plain text, no colors when stdout is not a TTY, stable prefixes for AI parsing.
+- Colors on a TTY:
+  - `still unresolved` and its list red.
+  - `resolved and committed` line green.
+  - shas yellow.
+  - `fast-forwarded` line deep blue.
+  - `done` green.
+  - commands in code style.
+- Not a TTY (or `--color=never`): plain text with the same stable `gait:` prefixes, for AI parsing.
 
 ### S19 Resume prompt
 
@@ -660,14 +709,30 @@ Starting `gait` (or `gait resolve`) while state exists in `.git/.gait/`.
  │    Abort operation (restore bak tag)                            │
  │    Ignore for now                                               │
  └─────────────────────────────────────────────────────────────────┘
+  ↑↓ choose   ⏎ select   esc ignore
 ```
+
+Without a TTY, no TUI starts; it prints and exits:
+
+```text
+$ gait
+gait: error: no TTY, the interactive UI can't start.
+gait: resumable rebase feature/polls → deploy4, stopped at 3/4 abc123de.
+gait: use one of:
+  gait continue    check the files and continue
+  gait abort       restore bak/feed42e1… and drop the operation
+  gait status      show the current state
+exit code 2
+```
+
+- `error` line red, the rest like S18.
 
 ## Commits
 
 ### S20 Recent commits
 
 ```text
- Gait  ~/…/Python/DockerTgBot  ⎇ feature/polls                                              ? help
+ Gait  ~/…/Python/DockerTgBot  ⌂ worktree DTB-polls  ⎇ feature/polls (branch)               ? help
 ────────────────────────────────────────────────────────────────────────────────────────────────────
  Recent commits   ⎇ feature/polls ▾                                         / filter   3 selected   
                                                                                                     
@@ -679,11 +744,38 @@ Starting `gait` (or `gait resolve`) while state exists in `.git/.gait/`.
   ── deploy4 (main) ─────────────────────────────────────────────────────────────────               
    [ ]  9f8e7d  11-27 09:12  Lucky Lucy   [bot] Fixed /start for groups.                            
 ────────────────────────────────────────────────────────────────────────────────────────────────────
- space select   R rename selected   P cherry-pick selected…   ⏎ details (S01a)   b branch   esc
+ space select   R rename selected   P cherry-pick selected…   O cherry-pick to other repo… (S22a)
+ ⏎ details (S01a)   b branch   / filter   esc back
 ```
 
 - The `── deploy4 (main) ──` separator marks where the branch forks off, commits below are dim.
 - Pushed commits show a dim `⇡` after the sha (relevant for the rename warning in S21).
+- `⏎ details` and back keeps the selection, scroll and filter (general rule).
+
+### S20a Commits with a merge commit
+
+A history containing merges, e.g. `deploy4` with an earlier base/base merge.
+
+```text
+ Gait  ~/…/Python/DockerTgBot  ⌂ main checkout  ⎇ deploy4 (main)                            ? help
+────────────────────────────────────────────────────────────────────────────────────────────────────
+ Recent commits   ⎇ deploy4 ▾                                                          0 selected   
+                                                                                                    
+   sel  sha       date         message                                                              
+   [ ]  9f8e7d    11-27 09:12  [bot] Fixed /start for groups.                                       
+ • [ ]  ▾ 4d4d4d  11-02 10:15  Merge branch 'base/base' into deploy4          12 commits from base/base
+   [ ]  │ e737db2 11-01 22:10  [base] ai/skills/loop-todo-codex: Added a skill.                     
+   [ ]  │ 1f0f536 10-30 19:44  [base] bak-push: Also parse `bak-`.                                  
+   [ ]  │ … 10 more                                                                                 
+   [ ]  ▸ 3e3e3e  10-12 08:00  Merge branch 'base/base' into deploy4          5 commits from base/base
+   [ ]  2f2f2f    10-11 17:21  [bot] Added /help.                                                   
+────────────────────────────────────────────────────────────────────────────────────────────────────
+ ←→ collapse/expand merge   space select   P cherry-pick…   O to other repo…   ⏎ details   esc back
+```
+
+- Merge commits are dim, like the commits below the fork separator.
+- Expanding shows the commits that merge brought in (since the previous merge of that branch), with a `│` guide in the merged branch's color (magenta).
+- `… 10 more` expands on `⏎`.
 
 ### S21 Batch rename
 
@@ -713,13 +805,14 @@ ai: updated prompt
         →  ai: Run: Added polls.                                                                    
    feed42  unchanged                                                                                
                                                                                                     
-   ✓ backup tag bak/feature/polls/… first                                                           
+   ✓ backup tag bak/feed42e1… first                                                                 
    ! abc123 is pushed to origin, a force-push is needed afterwards                                  
-                                                                                                    
- ⏎ rewrite   e edit again   esc cancel                                                              
+────────────────────────────────────────────────────────────────────────────────────────────────────
+ ⏎ rewrite…   e edit again   esc cancel
 ```
 
 - Old message dim, new message bold.
+- `⏎` goes through S29 when pushed commits are involved.
 
 ### S22 Cherry-pick
 
@@ -729,37 +822,85 @@ ai: updated prompt
  │  onto     • deploy4 (main)                       ⏎ change       │
  │                                                                 │
  │  order    1  c0ffee  [bot] polls: Added poll model.             │
- │           2  abc123  [bot] polls: Added timeout.   ⇧↑↓ reorder  │
+ │           2  abc123  [bot] polls: Added timeout.                │
  │                                                                 │
  │  On conflicts  (•) direct editor   ( ) continue mode            │
- │  ⏎ start      esc cancel                                        │
  └─────────────────────────────────────────────────────────────────┘
+  ⏎ start   ⇧↑↓ reorder   ←→ conflict mode   esc cancel
 ```
 
 - Runs through S05 (titled `CHERRY-PICK 1/2`) and S06 on conflicts, roles: `feature/polls (branch)` and `deploy4 (main)`, or `(dest.)` for any other target.
+
+### S22a Cherry-pick to other repo
+
+`O` in S20/S20a: applies the selected commits as patches to a branch of another repository.
+`base/base` is just the most common target, the action is generic.
+
+```text
+ ┌ Cherry-pick 2 commits to another repo ──────────────────────────────────┐
+ │                                                                         │
+ │  target   • base/base                 remote 'base' of this repo        │
+ │             ~/Documents/programming/base       local path, last used    │
+ │             + other path or URL…      (S30)                             │
+ │                                                                         │
+ │  branch     base   (dest.)            ⏎ change                          │
+ │  apply as   patches, authorship and dates kept                          │
+ │                                                                         │
+ │  order      1  abc123  [bot] polls: Added timeout.                      │
+ │             2  7e7e7e  bak-push: Allow a tag argument.                  │
+ │                                                                         │
+ │  afterwards (•) ask to push   ( ) keep as local branch only             │
+ │  On conflicts  (•) direct editor   ( ) continue mode                    │
+ └─────────────────────────────────────────────────────────────────────────┘
+  ↑↓ move   ⏎ choose / start   ⇧↑↓ reorder   esc cancel
+```
+
+- Targets: remotes of this repo (`base/base`), recently used local paths, any local path or git URL via S30.
+- Remote targets are applied in a temporary worktree of that remote branch, then pushed after confirmation.
+- Local paths are applied in that repo's checkout of the chosen branch, which needs a clean working tree (else the red reason banner).
+- Paths missing in the target repo show up as conflicts in S06, where the title bar shows the target repo instead of the current one.
+- Roles: `feature/polls (branch)` as the source, the target branch as `(dest.)`.
 
 ## Fetch & pull
 
 ### S23 Fetch all
 
 ```text
- Gait  ~/…/Python/DockerTgBot  FETCH                                                         ? help
+ Gait  ~/…/Python/DockerTgBot  ⌂ main checkout  FETCH                                        ? help
 ────────────────────────────────────────────────────────────────────────────────────────────────────
  git fetch --all                                                                                    
                                                                                                     
-   ✓ origin   3 new commits on deploy4, new branch feature/rss                                      
+ • ✓ origin   3 new commits on deploy4, new branch feature/rss                                      
    ✓ base     base/base 1f0f536 → e737db2                                                           
    ✗ empty    could not resolve host                                                                
                                                                                                     
- • raw output                                                                                       
 ────────────────────────────────────────────────────────────────────────────────────────────────────
- ⏎ toggle raw output   p pull now   esc back
+ ↑↓ move   ⏎ show changes / error   r raw output   p pull now   esc back
 ```
+
+- `⏎` on a remote with changes: S23a.
+- `⏎` on a failed remote: an overlay with the whole error output.
+- `p` while impossible (e.g. dirty tree) shows the red reason banner instead of doing nothing.
+
+### S23a Fetched changes of a remote
+
+```text
+ Gait  ~/…/Python/DockerTgBot  ⌂ main checkout  FETCH                                        ? help
+────────────────────────────────────────────────────────────────────────────────────────────────────
+ origin: fetched changes                                                                            
+                                                                                                    
+ • deploy4          3 new commits   9f8e7d → 7a7a7a                                                 
+   feature/rss      new branch      2 commits                                                       
+────────────────────────────────────────────────────────────────────────────────────────────────────
+ ↑↓ move   ⏎ commits (S01a)   esc back
+```
+
+- `⏎` leads into the usual S01a chain: commit list (only the new commits), commit details, changed files.
 
 ### S24 Pull
 
 ```text
- Gait  ~/…/Python/DockerTgBot  ⎇ deploy4 (main)                                             ? help
+ Gait  ~/…/Python/DockerTgBot  ⌂ main checkout  ⎇ deploy4 (main)                            ? help
 ────────────────────────────────────────────────────────────────────────────────────────────────────
  git pull   origin/deploy4 → deploy4                                                                
                                                                                                     
@@ -770,14 +911,15 @@ ai: updated prompt
                                                                                                     
  • Rebase local commits onto origin/deploy4                                                         
    Merge origin/deploy4                                                                             
-   Fast-forward only (not possible, branches diverged)                                              
+   Fast-forward only                                                                                
                                                                                                     
    ai/prompt.md auto-resolve applies, other conflicts go to the conflict resolve mode.              
 ────────────────────────────────────────────────────────────────────────────────────────────────────
+ ! Fast-forward only is not possible: deploy4 and origin/deploy4 diverged (1 local, 3 incoming).    
  ⏎ pull   ↑↓ strategy   esc cancel
 ```
 
-- Impossible options dim.
+- Impossible options dim, choosing one shows the red reason banner (as in the mock).
 - Roles in conflict mode: `origin/deploy4 (main)` and `deploy4 (branch)` for the local commits.
 
 ## Cleanup & results
@@ -787,24 +929,24 @@ ai: updated prompt
 Only reached after a successful merge/rebase, one confirmation per step.
 
 ```text
- Gait  ~/…/Python/DockerTgBot  ⎇ deploy4 (main)  paseo ✓                                    ? help
+ Gait  ~/…/Python/DockerTgBot  ⌂ main checkout  ⎇ deploy4 (main)  paseo ✓                   ? help
 ────────────────────────────────────────────────────────────────────────────────────────────────────
  Branch cleanup   feature/polls  (fully merged into deploy4 ✓)                                      
                                                                                                     
  • 1/4  Archive paseo workspace "polls"                                                             
         Its 2 agents get stopped, chat history stays and the workspace can be restored in paseo.    
-        [y] archive    [n] skip    [q] stop cleanup                                                 
                                                                                                     
    2/4  Remove git worktree ../DTB-polls                                                            
         Deletes the directory. Clean, no untracked files, nothing is lost.                          
    3/4  Delete branch feature/polls                                                                 
-        Local branch only, all commits are in deploy4, bak/feature/polls/… tag stays.               
+        Local branch only, all commits are in deploy4, the bak/feed42e1… tag stays.                 
    4/4  Remove .git/.gait/ state of this operation                                                  
         Excerpts, symlinks in .git/.gait/tmp/, commit-msg.txt, state.json.                          
 ────────────────────────────────────────────────────────────────────────────────────────────────────
- y yes   n skip   q stop
+ y archive   n skip   q stop cleanup
 ```
 
+- The footer's `y` label names the current step's action (`archive`, `remove`, `delete`).
 - Done steps get ✓ green / `skipped` dim, the active step is bold.
 - Steps that don't apply (no paseo, no worktree) are listed dim with the reason, not asked.
 - A dirty worktree turns step 2 red: `! 2 untracked files would be deleted: …`, and `y` goes through S29.
@@ -818,13 +960,13 @@ Only reached after a successful merge/rebase, one confirmation per step.
  │  ✓ deploy4 fast-forwarded 9f8e7d → 6f6f6f                       │
  │    ai/prompt.md auto-merged in 2 commits                        │
  │    1 conflict resolved manually (abc123de)                      │
- │    backup: bak/feature/polls/…                                  │
+ │    backup: bak/feed42e1…                                        │
  │                                                                 │
- │  ⏎ continue to cleanup (S25)     p push deploy4     esc menu    │
  └─────────────────────────────────────────────────────────────────┘
+  ⏎ continue to cleanup (S25)   p push deploy4   esc menu
 ```
 
-- Failure/abort variant: red frame, `✗ rebase aborted, feature/polls restored from bak/…`, no cleanup option.
+- Failure/abort variant: red frame, `✗ rebase aborted, feature/polls restored from bak/feed42e1…`, no cleanup option.
 
 ### S27 Help overlay
 
@@ -841,27 +983,43 @@ Only reached after a successful merge/rebase, one confirmation per step.
  │  conflict     n  continue operation    C  continue mode         │
  │               e  commit message        A  abort                 │
  │  progress     space  pause    C  pause + continue mode          │
+ │  path picker  tab  complete   ⏎  take   ⌘⏎ / ctrl⏎  submit      │
  └─────────────────────────────────────────────────────────────────┘
+  esc close
 ```
 
 - Labels `main side` / `branch side` are replaced with the actual branch names when opened during an operation.
 
 ### S28 Abort confirmation
 
-Now an instance of S29 (see there).
+An instance of S29 (see there).
 
-## Open points for the next round
+## Deliverable: interactive HTML viewer
+
+After approval, implement a single self-contained `ai/mocks/tui-mocks.html` (no build step, opens from disk):
+
+- Every screen above is one `<pre>` containing the mock text with ANSI escape codes for the described colors and styles.
+- A small built-in SGR parser turns the escape codes into styled spans (colors, bold, dim, inverse, underline are all that's needed), so no CDN or library is required.
+- Toolbar toggles:
+  - **all screens** (default): every screen below each other with its S-number and headline.
+  - **interactive**: one screen at a time, keys from its footer navigate to the target screens (e.g. `⏎` in S06 → S08, `esc` back), overlays drawn over the dimmed parent.
+  - **`--color=always` / `--color=never`**: never strips the escape codes.
+  - **TTY / no TTY**: switches screens that differ without a TTY (S18 colors, S19 error output).
+- Interactive navigation writes the screen id as URL anchor (`#S06`), so `history.back()` and reloads work.
+- Variants mentioned only as notes (merge variant of S06, adopted git conflict, paused S05, …) get their own `<pre>` where cheap, otherwise stay as notes.
+
+## Open points
 
 - **Rebase onto base/base after an earlier merge of it (S04):**
   A plain rebase drops the old merge commit, so its conflict resolutions get lost and the same conflicts come back, spread over your own commits.
-  Re-applying them automatically is possible only partially: git's `rerere` can be trained from existing merge commits (git ships `contrib/rerere-train.sh` for that), and then reuses a recorded resolution whenever the exact same conflict hunk reappears.
-  During a rebase the conflicts are usually cut differently (per commit instead of per merge), so many won't match and still land in the conflict resolve mode.
-  My recommendation: keep merge as the recommended path, keep rebase grey behind S29, and optionally train rerere before such a rebase as a best-effort helper, mentioned in the S29 text.
-- The spec's `## v1` section ends at "It should", so v1 scope isn't covered beyond "TUI app".
-- The backup tag name format is shown as `bak/feature/polls/…` until `scripts/tag_backup.py` is checked during implementation.
-- S17–S28 got only the convention updates so far (role tags, `•`, whole file, S29 for confirmations).
+  Git's `rerere` can be trained from existing merge commits (`contrib/rerere-train.sh`) and then reuses a recorded resolution when the exact same conflict reappears.
+  During a rebase conflicts are usually cut per commit instead of per merge, so many won't match.
+  Recommendation: keep merge recommended, rebase grey behind S29, optionally train rerere before such a rebase as a best-effort helper.
+- **`⌘⏎` in terminals (S30):** many terminals don't send `cmd`/`ctrl` + `⏎` as a distinct key unless an extended keyboard protocol (e.g. kitty's) is active.
+  The viewer can show it as planned, the real TUI may need a fallback like `alt⏎`.
+- "TTL" toggle read as **TTY** toggle.
 
 ## Verification
 
-- Every view named in `ai/initial.md` has a mock: main menu (S01, S01a), worktrees + paseo (S02), rebase/merge (S03, S05a, S05), base/base (S04), commits/rename/cherry-pick (S20–S22), fetch/pull (S23–S24), conflict landing, commit detail, file browser/viewer, diff viewer, editor, commit message (S06–S16), continue mode (S17–S19), cleanup (S25), confirm dialog (S29).
-- After saving to `ai/plans/tui-mocks.md`, view it in a monospace renderer to spot misaligned box borders.
+- Every view named in `ai/initial.md` has a mock: main menu (S01, S01a), worktrees + paseo (S02), rebase/merge (S03, S05a, S05), base/base (S04), commits/rename/cherry-pick (S20–S22a), fetch/pull (S23–S24), conflict landing, commit detail, file browser/viewer, diff viewer, editor, commit message (S06–S16), continue mode (S17–S19), cleanup (S25), dialogs (S29, S30).
+- Open the HTML viewer in a browser: check box alignment in "all screens", walk S01 → S03 → S05a → S05 → S06 → S08 → S09 → S09a via keys in "interactive", and flip the color and TTY toggles.
