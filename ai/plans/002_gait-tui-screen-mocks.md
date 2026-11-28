@@ -20,11 +20,16 @@ Revision 3 applies the review of all screens, plus cross-repo cherry-picks (S22a
   - `(main)`: the main branch we merge into, e.g. `deploy4 (main)`.
   - `(destination)`, short `(dest.)`: what we merge into when that isn't the main branch (other checkout, CLI flags, cherry-pick target, …).
   - `(branch)`: the branch that gets merged/rebased, e.g. `feature/polls (branch)`, `base/base (branch)`.
-- On narrow terminals branch names get `…`-shortened first (`feature/po… (branch)`), the role tag is never shortened.
+- On narrow terminals branch names get `…`-shortened first, the role tag is never shortened.
+  Shortening works from the front, as later slash segments matter more for telling branches apart:
+  - earlier segments collapse first, into a single `…/`.
+  - the last segment shrinks last, down to its first and last char.
+  - e.g. `feature/sync_todo/idk_what_im_doing/attempt3` → `…/idk_what_im_doing/attempt3` → `…/attempt3` → `…/att…3` → minimal `…/a…3`.
 - The git term for a diff block is **hunk**.
 - _Whole file_ (never "full file") for anything acting on a complete file.
 - Backup tags are `bak/<full commit sha1>` of the tip before the operation.
-  The mocks write them shortened as `bak/feed42e1…` for width only.
+  Everywhere in the UI (not only in the mocks) they shrink with the available width, down to `bak/12345…` (5 sha chars).
+  The mocks use `bak/feed42e1…`.
 
 ### Colors and styles
 
@@ -66,6 +71,7 @@ Revision 3 applies the review of all screens, plus cross-repo cherry-picks (S22a
 - Title bar: inverted (light on dark grey), `Gait` bold.
 - Segment order by importance: repo, checkout, branch, paseo.
   - `⌂ main checkout` in the main repo dir, `⌂ worktree DTB-polls` inside a git worktree (bold, since it's easy to forget where you are).
+    When space is tight it shrinks to `⌂ DTB-polls` / `⌂ main`.
   - `paseo polls ✓` names the paseo workspace of this checkout, `paseo –` dim when paseo isn't found, segment dropped when narrow.
 - During an operation the title bar gets a yellow segment, e.g. `REBASE 3/4 feature/polls → deploy4`.
 
@@ -84,8 +90,12 @@ Used for every destructive or risky action (abort, force rewrite, discard edits,
  │            ╰────────────╯    ┗━━━━━━━━━━━━━━┛                   │
  │                                                                 │
  └─────────────────────────────────────────────────────────────────┘
+────────────────────────────────────────────────────────────────────────────────────────────────────
+ ←→ move   ⏎ Cancel   esc Cancel
 ```
 
+- While the dialog is open, the page footer is replaced by the dialog's keys: `←→ move`, `⏎ <selected button label>`, `esc <cancel button label>`.
+  With `Abort` selected it reads `←→ move   ⏎ Abort   esc Cancel`.
 - The no-op choice (Cancel) is always preselected and on the right, so a careless `⏎` does nothing.
   `←` moves to the destructive button, `⏎` triggers the selected one, `esc` = Cancel.
 - Destructive button red, Cancel green.
@@ -106,14 +116,15 @@ Used wherever a local path is entered, e.g. the target repo in S22a.
  │    Python/DockerTgBot-bak/  not a git repo                              │
  │                                                                         │
  └─────────────────────────────────────────────────────────────────────────┘
-  type to filter   tab complete   ↑↓ choose   ⏎ take into path   ⌘⏎ / ctrl⏎ submit   esc cancel
+  type to filter   tab complete   ↑↓ choose   ⏎ take into path   ⇧⏎ submit   esc cancel
 ```
 
 - Path ending in `/`: lists all files and folders in it.
   Otherwise: lists entries of the parent dir containing the typed fragment (here `ba`), matching part bold.
 - `tab` completes up to the longest unambiguous prefix (`ba` → `ba`, nothing unique, list stays; `bas` → `base/`), like a shell.
 - `⏎` on a list entry puts it into the path box for further editing, it never submits.
-- `⌘⏎` (macOS) / `ctrl⏎` (Windows, Linux) submits the path box.
+- `⇧⏎` submits the path box.
+  `⌘⏎` / `ctrl⏎` submit too when the terminal sends them as distinct keys (not guaranteed without an extended keyboard protocol).
 - In repo pickers, entries that aren't git repos are dim, submitting one shows the red reason banner.
 - A git URL (`git@…`, `https://…`) in the box replaces the list with `remote URL, will be cloned into a temp dir`.
 
@@ -983,7 +994,7 @@ Only reached after a successful merge/rebase, one confirmation per step.
  │  conflict     n  continue operation    C  continue mode         │
  │               e  commit message        A  abort                 │
  │  progress     space  pause    C  pause + continue mode          │
- │  path picker  tab  complete   ⏎  take   ⌘⏎ / ctrl⏎  submit      │
+ │  path picker  tab  complete   ⏎  take   ⇧⏎  submit              │
  └─────────────────────────────────────────────────────────────────┘
   esc close
 ```
@@ -1004,7 +1015,7 @@ After approval, implement a single self-contained `ai/mocks/tui-mocks.html` (no 
   - **all screens** (default): every screen below each other with its S-number and headline.
   - **interactive**: one screen at a time, keys from its footer navigate to the target screens (e.g. `⏎` in S06 → S08, `esc` back), overlays drawn over the dimmed parent.
   - **`--color=always` / `--color=never`**: never strips the escape codes.
-  - **TTY / no TTY**: switches screens that differ without a TTY (S18 colors, S19 error output).
+  - **interactive TTY / no TTY**: switches screens that differ without a TTY (S18 colors, S19 error output).
 - Interactive navigation writes the screen id as URL anchor (`#S06`), so `history.back()` and reloads work.
 - Variants mentioned only as notes (merge variant of S06, adopted git conflict, paused S05, …) get their own `<pre>` where cheap, otherwise stay as notes.
 
@@ -1015,9 +1026,6 @@ After approval, implement a single self-contained `ai/mocks/tui-mocks.html` (no 
   Git's `rerere` can be trained from existing merge commits (`contrib/rerere-train.sh`) and then reuses a recorded resolution when the exact same conflict reappears.
   During a rebase conflicts are usually cut per commit instead of per merge, so many won't match.
   Recommendation: keep merge recommended, rebase grey behind S29, optionally train rerere before such a rebase as a best-effort helper.
-- **`⌘⏎` in terminals (S30):** many terminals don't send `cmd`/`ctrl` + `⏎` as a distinct key unless an extended keyboard protocol (e.g. kitty's) is active.
-  The viewer can show it as planned, the real TUI may need a fallback like `alt⏎`.
-- "TTL" toggle read as **TTY** toggle.
 
 ## Verification
 

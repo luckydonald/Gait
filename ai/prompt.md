@@ -223,3 +223,51 @@ Choosing a possibility puts that into the path box for continued editing (lookin
   - navigation adds anchors to the url to have history.back() support (not that we'd use that)
   - show colors etc.; probably a terminal parser lib on that pre which parses & applies the escape codes.
 
+❯ #### Listed Changes
+- yeah, `interactive TTY`
+- _Backup tags: They are now bak/<full sha1>. The mocks shorten them to bak/feed42e1… only to fit the width._
+  - TUI should do that, too, if the space goes small. Down to 5 chars of the sha1.
+- _`⌘⏎` / `ctrl⏎` (S30): Many terminals don't send these as a separate key unless an extended keyboard protocol (like kitty's) is on. The HTML viewer can show them as planned, but the real TUI may need a fallback such as alt⏎. It's listed under open points._: Then use shift, that's quite easy on a keyboard. If you receive them (`⌘⏎`, …) anyways, process them, too. 
+- `⌂ worktree DTB-polls` can shrink to `⌂ DTB-polls` if space is dire.
+
+#### Conventions
+- _On narrow terminals branch names get …-shortened first (feature/po… (branch)), the role tag is never shortened._: the stuff before the last slashes gets shortened first. Minimal version of `feature/sync_todo/idk_what_im_doing/attempt3` -> `…/a…3`. Basically the later a slash part, the more important it is for distinguishing, so shorten from the front. Last segment must be first + last char minimum.
+- _The mocks write them shortened as bak/feed42e1… for width only._ Not only the mocks, generally. Min length `bak/12345…`.
+
+#### S29 Confirm dialog (reusable overlay)
+- While open, the key footer of the whole page would adapt, here `←→ move`, `⏎ {button label}`, `esc {cancel button label}`
+
+❯ Plan accepted, auto mode.
+
+❯ Delegate creating the HTML file to codex, shut down codex once done.
+
+❯ <paseo-system version="1" kind="agent-notification" source-agent-id="8624a5f7-93e3-4d5a-bdac-bb56c83d6960" message-id="74982c45-732d-4367-ac25-8d6caa4d8677" source-server-id="srv_7-lEIHx6hO-F" source-agent-title="Gait TUI mocks HTML viewer" event="finished">
+Agent 8624a5f7-93e3-4d5a-bdac-bb56c83d6960 (Gait TUI mocks HTML viewer) finished.
+
+Server: srv_7-lEIHx6hO-F
+</paseo-system>
+
+❯ <paseo-system version="1" kind="agent-notification" source-agent-id="8624a5f7-93e3-4d5a-bdac-bb56c83d6960" message-id="28f8c765-b22a-492c-bdda-6ed8aa5fe398" source-server-id="srv_7-lEIHx6hO-F" source-agent-title="Gait TUI mocks HTML viewer" event="finished">
+Agent 8624a5f7-93e3-4d5a-bdac-bb56c83d6960 (Gait TUI mocks HTML viewer) finished.
+
+Server: srv_7-lEIHx6hO-F
+
+&lt;agent-response&gt;
+Failed to update goal: goal objective must be at most 4000 characters
+&lt;/agent-response&gt;
+</paseo-system>
+
+❯ <paseo-system version="1" kind="agent-notification" source-agent-id="a0bb8220-c1d3-4fc5-83fd-4776fd68dc15" message-id="e785e858-9c6a-431c-871e-d01a432958e9" source-server-id="srv_7-lEIHx6hO-F" source-agent-title="Gait TUI mocks HTML viewer" event="finished">
+Agent a0bb8220-c1d3-4fc5-83fd-4776fd68dc15 (Gait TUI mocks HTML viewer) finished.
+
+Server: srv_7-lEIHx6hO-F
+</paseo-system>
+
+❯ Task Notification:
+> - Task `bz5tolvnc` <kbd>completed</kbd>
+> - Tool `toolu_01Fz4QfnK67DCdVm4w4uaqdj`
+> - > Background command "Wait for the Codex agent to finish" completed (exit code 0)
+> - [Query (`79` chars, `79 B`)](output/agents/014.bz5tolvnc/prompt.md)
+> - [Answer (`3002` chars, `2.95 KB`)](output/agents/014.bz5tolvnc/result.md)
+> - [Raw log (`3482` chars, `3.42 KB`)](/private/tmp/claude-501/-Users-user-Documents-programming-Python-Gait/3c339b02-2d34-4b89-b8a3-0547752dba35/tasks/bz5tolvnc.output)
+
