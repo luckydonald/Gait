@@ -15,3 +15,10 @@
 
 #### Previous user prompts:
 
+❯ Read [@`ai/initial.md`](./initial.md) and create a plan containing TUI screen mocks for all the mentioned menus/views in a plan.
+
+This plan with code blocks with ascii/uft8 art for each screen is the goal, not any implementation, that will be later.
+I am aware of the limitation of raw text vs the styling options a terminal has, so those styling options may be added as text under that code block of that screen.
+In other words we're creating display mocks or terminal screen previews or however you name it.
+Again, for this plan you don't need to draft any code, research libraries, etc. Only the `md.md` [/code-style](./skills/code-style/SKILL.md) and the `initial.md` file are relevant here.
+
