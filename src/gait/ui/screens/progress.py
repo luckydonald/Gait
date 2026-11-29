@@ -1,0 +1,237 @@
+"""S05 progress, pause requests and staged abort."""
+
+from pathlib import Path
+from typing import ClassVar
+
+from rich.text import Text
+from textual.app import ComposeResult
+from textual.binding import Binding, BindingType
+from textual.containers import VerticalScroll
+from textual.events import ScreenResume
+from textual.widgets import Static
+from textual.worker import Worker
+
+from gait.core.git.repo import Commit
+from gait.core.sequencer import RunControl, Sequencer
+from gait.core.shorten import shorten_branch
+from gait.core.state import OperationState
+from gait.ui.screens.base import GaitScreen
+from gait.ui.theme import DANGER, OPERATION, PASEO, SHA
+from gait.ui.widgets.chrome import BindingLabels, TitleBar
+
+
+class Progress(BindingLabels, GaitScreen):
+    screen_id = "S05"
+    BINDINGS: ClassVar[list[BindingType]] = [
+        Binding("space", "pause", "pause after this commit", key_display="␣"),
+        Binding("C", "continue_mode", "pause + continue mode", key_display="C"),
+        Binding("A", "abort_run", "abort…", key_display="A"),
+        Binding("c", "advance_conflict", "continue", show=False),
+        Binding("up", "scroll_lines(-3)", "scroll", key_display="↑↓/PgUp/PgDn"),
+        Binding("down", "scroll_lines(3)", "scroll", key_display="↑↓/PgUp/PgDn"),
+        Binding("pageup", "scroll_page(-1)", "scroll", key_display="↑↓/PgUp/PgDn"),
+        Binding("pagedown", "scroll_page(1)", "scroll", key_display="↑↓/PgUp/PgDn"),
+        Binding("end", "follow", "follow", key_display="End"),
+    ]
+
+    def __init__(self, state: OperationState, commits: tuple[Commit, ...], *, auto_run: bool = True) -> None:
+        super().__init__()
+        self.operation = state
+        self.commits = {commit.sha: commit for commit in commits}
+        self.auto_run = auto_run
+        self.following = True
+        self.control = RunControl(notify=self.record)
+        self.run_worker_task: Worker[None] | None = None
+        self.stopped_for_abort = False
+        self.leave_after_pause = False
+        self.open_conflicts: tuple[Path, ...] = ()
+        self.failure = ""
+
+    @property
+    def viewport(self) -> VerticalScroll:
+        return self.query_one("#progress-scroll", VerticalScroll)
+
+    @property
+    def running(self) -> bool:
+        return self.run_worker_task is not None and not self.run_worker_task.is_finished
+
+    def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
+        if self.operation.kind == "merge" and action in {"pause", "scroll_lines", "scroll_page", "follow"}:
+            return False
+        return True
+
+    def contents(self) -> ComposeResult:
+        yield Static(id="progress-heading")
+        with VerticalScroll(id="progress-scroll"):
+            yield Static(id="progress-lines")
+
+    def on_mount(self) -> None:
+        self.update_progress()
+        if self.saved.scroll:
+            self.following = False
+            self.call_after_refresh(self.viewport.scroll_to, y=self.saved.scroll, animate=False)
+        if self.auto_run and self.operation.phase != "paused":
+            self.launch()
+        elif self.operation.phase == "conflict":
+            self.run_worker(self.read_conflicts())
+
+    async def read_conflicts(self) -> None:
+        self.open_conflicts = await Sequencer(self.gait.view.repo).conflicts(self.operation)
+        self.update_progress()
+
+    def on_screen_resume(self, event: ScreenResume) -> None:
+        if self.is_mounted:
+            self.call_after_refresh(self.route_settled)
+
+    def binding_label(self, action: str, default: str) -> str:
+        if action == "pause" and self.operation.phase == "paused":
+            return "resume"
+        if action == "continue_mode" and self.operation.phase in {"paused", "conflict"}:
+            return "continue mode"
+        return default
+
+    def launch(self, *, resume: bool = False) -> None:
+        self.run_worker_task = self.run_worker(self.perform(resume), group="operation", exclusive=True)
+
+    async def perform(self, resume: bool) -> None:
+        try:
+            state = await Sequencer(self.gait.view.repo).advance(self.control, resume=resume)
+            self.record(state)
+            if state.phase == "conflict":
+                await self.read_conflicts()
+        except (OSError, RuntimeError, ValueError) as error:
+            self.failure = str(error)
+        self.route_settled()
+
+    def route_settled(self) -> None:
+        if self.stopped_for_abort or self.gait.screen is not self:
+            return
+        state = self.operation
+        if self.failure:
+            self.gait.show_operation_result(state, self.failure, failed=True)
+        elif state.phase == "completed":
+            self.gait.show_operation_result(state, "")
+        elif state.phase == "conflict" and state.mode == "continue":
+            self.gait.leave_for_continue()
+        elif self.leave_after_pause and state.phase in {"paused", "conflict"}:
+            self.gait.leave_for_continue()
+
+    def record(self, state: OperationState) -> None:
+        self.operation = state
+        self.gait.operation = state
+        title = self.query_one(TitleBar)
+        title.title_context = self.gait.title_context
+        title.refresh()
+        self.update_progress()
+
+    def update_progress(self) -> None:
+        state = self.operation
+        total = len(state.commits) or 1
+        if state.kind == "merge":
+            heading = f" Merging {state.branch} into {state.destination}"
+        else:
+            verb = "Rebasing" if state.kind == "rebase" else "Cherry-picking"
+            heading = f" {verb} {state.branch} onto {state.destination}"
+        if state.phase == "paused":
+            mode = "paused"
+        elif state.phase == "conflict":
+            mode = "conflicts"
+        elif self.control.pause_after_commit:
+            mode = "pause requested"
+        else:
+            mode = "following ↓" if self.following else "paused scrolling, End to follow"
+        counter = min(total, state.index + (0 if state.phase in {"paused", "completed"} else 1))
+        suffix = "" if state.kind == "merge" else f"{counter} / {total}    {mode}"
+        heading = f"{heading}{' ' * max(3, self.size.width - len(heading) - len(suffix) - 1)}{suffix}\n"
+        self.query_one("#progress-heading", Static).update(heading)
+
+        text = Text().append("  ✓  backup tag     ", style=PASEO)
+        text.append(shorten_branch(state.backup, 16), style=SHA)
+        if state.kind == "merge":
+            status = "✓" if state.index else "⟳"
+            text.append(f"\n  {status}  merge          {len(state.commits)} commits of {state.branch} into {state.destination}")
+        else:
+            for index, sha in enumerate(state.commits):
+                icon = checkpoint_icon(state, index)
+                color = PASEO if icon == "✓" else DANGER if icon == "✗" else OPERATION
+                commit = self.commits.get(sha)
+                text.append(f"\n  {icon}", style=color)
+                text.append(f"  {index + 1:>4}/{total}  ")
+                text.append(commit.short if commit else sha[:7], style=SHA)
+                if commit:
+                    text.append(f"  {commit.subject}")
+                self.append_notes(text, sha)
+        if state.kind == "merge":
+            self.append_notes(text, state.source_head)
+        if state.phase == "conflict" and self.open_conflicts:
+            text.append(f"\n\n  ✗ {len(self.open_conflicts)} files with conflicts", style=DANGER)
+            for path in self.open_conflicts:
+                text.append(f"\n    {path}")
+            text.append("\n  c) continue after staging resolutions\n")
+        self.query_one("#progress-lines", Static).update(text)
+        self.refresh_bindings()
+        if self.following:
+            self.call_after_refresh(self.scroll_checkpoint)
+
+    def append_notes(self, text: Text, sha: str) -> None:
+        for path, appended in self.operation.prompt_notes.get(sha, {}).items():
+            text.append(f"   {path} auto-merged, {appended} lines appended", style=f"dim {PASEO}")
+
+    def scroll_checkpoint(self) -> None:
+        row = self.operation.index + 1
+        height = self.viewport.scrollable_content_region.height
+        self.viewport.scroll_to(y=max(0, row - height + 2), animate=False, immediate=True)
+
+    def action_scroll_lines(self, lines: int) -> None:
+        self.following = False
+        self.viewport.scroll_relative(y=lines, animate=False, immediate=True)
+        self.saved.scroll = int(self.viewport.scroll_y)
+        self.update_progress()
+
+    def action_scroll_page(self, direction: int) -> None:
+        self.action_scroll_lines(direction * max(1, self.viewport.scrollable_content_region.height - 1))
+
+    def action_follow(self) -> None:
+        self.following = True
+        self.saved.scroll = 0
+        self.update_progress()
+
+    def action_pause(self) -> None:
+        if self.operation.phase == "paused" and not self.running:
+            self.control.pause_after_commit = False
+            self.launch(resume=True)
+            return
+        self.control.pause_after_commit = not self.control.pause_after_commit
+        self.update_progress()
+
+    def action_continue_mode(self) -> None:
+        if self.operation.phase in {"paused", "conflict"} and not self.running:
+            self.gait.leave_for_continue()
+            return
+        self.leave_after_pause = True
+        self.control.pause_after_commit = True
+        self.update_progress()
+
+    def action_advance_conflict(self) -> None:
+        if self.operation.phase == "conflict" and not self.running:
+            self.launch(resume=True)
+
+    def action_abort_run(self) -> None:
+        self.gait.confirm_abort(self.finish_abort)
+
+    async def finish_abort(self, accepted: bool | None) -> None:
+        if not accepted:
+            return
+        self.stopped_for_abort = True
+        self.control.pause_after_commit = True
+        if self.run_worker_task and self.running:
+            await self.run_worker_task.wait()
+        await self.gait.run_abort()
+
+
+def checkpoint_icon(state: OperationState, index: int) -> str:
+    if index < state.index:
+        return "✓"
+    if index != state.index or state.phase == "paused":
+        return " "
+    return "✗" if state.phase == "conflict" else "⟳"

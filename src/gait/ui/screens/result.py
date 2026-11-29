@@ -1,0 +1,86 @@
+"""S26 operation completion and failure summaries."""
+
+from typing import ClassVar
+
+from rich.text import Text
+from textual.app import ComposeResult
+from textual.binding import Binding, BindingType
+from textual.containers import Center, Middle, Vertical
+from textual.widgets import Static
+
+from gait.core.shorten import shorten_branch
+from gait.core.state import OperationState
+from gait.ui.screens.base import GaitScreen
+from gait.ui.theme import DANGER, PASEO
+from gait.ui.widgets.chrome import BindingLabels
+
+
+class OperationResult(BindingLabels, GaitScreen):
+    screen_id = "S26"
+    BINDINGS: ClassVar[list[BindingType]] = [
+        Binding("enter", "cleanup", "continue to cleanup", key_display="⏎"),
+        Binding("p", "push_result", "push"),
+        Binding("escape", "back", "menu", key_display="esc"),
+    ]
+
+    def __init__(self, state: OperationState | None, message: str, *, failed: bool = False, aborted: bool = False) -> None:
+        super().__init__()
+        self.operation = state
+        self.message = message
+        self.failed = failed
+        self.aborted = aborted
+
+    def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
+        if action in {"cleanup", "push_result"} and (self.failed or self.aborted):
+            return False
+        return True
+
+    def binding_label(self, action: str, default: str) -> str:
+        if action == "push_result" and self.operation:
+            state = self.operation
+            branch = state.branch if state.kind == "rebase" and not state.fast_forward_destination else state.destination
+            return f"push {branch}"
+        return default
+
+    def contents(self) -> ComposeResult:
+        style = "failure" if self.failed or self.aborted else "success"
+        frame = Vertical(classes=f"result-frame {style}")
+        frame.border_title = "Aborted" if self.aborted else "Operation stopped" if self.failed else "Done"
+        with Middle(), Center(), frame:
+            yield Static(self.summary())
+
+    def summary(self) -> Text:
+        if self.failed or self.aborted:
+            message = self.message
+            if self.aborted:
+                prefix, separator, tag = message.partition(" from bak/")
+                if separator:
+                    message = f"{prefix} from {shorten_branch('bak/' + tag.removesuffix('.'), 16)}."
+            return Text(f" ✗ {message}", style=DANGER)
+        state = self.operation
+        assert state is not None
+        text = Text()
+        if state.kind == "rebase":
+            count = len(state.commits)
+            text.append(f" ✓ {state.branch} rebased onto {state.destination} ({count} {'commit' if count == 1 else 'commits'})\n")
+            if state.fast_forward_destination:
+                text.append(f" ✓ {state.destination} fast-forwarded {state.destination_head[:7]} → {state.result_head[:7]}\n")
+        else:
+            text.append(f" ✓ {state.branch} {'merged' if state.kind == 'merge' else 'cherry-picked'} into {state.destination}\n")
+        if state.prompt_notes:
+            text.append(f" ✓ ai/prompt.md auto-merged in {len(state.prompt_notes)} commit(s)\n")
+        if state.manual_conflicts:
+            text.append(f" ✓ {len(state.manual_conflicts)} conflict step(s) resolved manually\n")
+        text.append(f" ✓ backup: {shorten_branch(state.backup, 16)}", style=PASEO)
+        return text
+
+    def action_back(self) -> None:
+        self.gait.run_worker(self.gait.menu(), group="routing", exclusive=True)
+
+    async def action_cleanup(self) -> None:
+        if self.operation:
+            await self.gait.result_cleanup(self, self.operation)
+
+    def action_push_result(self) -> None:
+        if self.operation:
+            self.gait.confirm_push(self.operation)

@@ -15,6 +15,7 @@ from gait.core.state import ScreenState
 class Row:
     key: str
     label: Text
+    selectable: bool = True
 
 
 class SelectList(VerticalScroll, can_focus=False):
@@ -29,7 +30,7 @@ class SelectList(VerticalScroll, can_focus=False):
 
     @property
     def selected(self) -> Row | None:
-        return next((row for row in self.rows if row.key == self.saved.selection), None)
+        return next((row for row in self.rows if row.selectable and row.key == self.saved.selection), None)
 
     @property
     def selected_index(self) -> int:
@@ -38,7 +39,7 @@ class SelectList(VerticalScroll, can_focus=False):
     def set_rows(self, rows: list[Row]) -> None:
         self.rows = rows
         if self.selected is None:
-            self.saved.selection = rows[0].key if rows else None
+            self.saved.selection = next((row.key for row in rows if row.selectable), None)
         self.redraw()
 
     def redraw(self) -> None:
@@ -72,6 +73,11 @@ class SelectList(VerticalScroll, can_focus=False):
         if not self.rows:
             return
         index = max(0, min(index, len(self.rows) - 1))
+        if not self.rows[index].selectable:
+            choices = [position for position, row in enumerate(self.rows) if row.selectable]
+            if not choices:
+                return
+            index = min(choices, key=lambda position: abs(position - index))
         self.saved.selection = self.rows[index].key
         self.redraw()
         viewport = max(1, self.scrollable_content_region.height)
@@ -82,7 +88,11 @@ class SelectList(VerticalScroll, can_focus=False):
         self.record_scroll()
 
     def move(self, offset: int) -> None:
-        self.go(self.selected_index + offset)
+        positions = [index for index, row in enumerate(self.rows) if row.selectable]
+        if not positions:
+            return
+        current = positions.index(self.selected_index) if self.selected is not None else 0
+        self.go(positions[max(0, min(len(positions) - 1, current + offset))])
 
     def page(self, direction: int) -> None:
         self.move(direction * max(1, self.scrollable_content_region.height - 1))

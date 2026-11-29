@@ -82,14 +82,15 @@ class Dashboard(ListScreen):
 
     def resume_banner(self) -> Text:
         message = Text()
-        operation = self.gait.operation
+        operation = self.gait.active_operation
         if operation:
             message.append(f" ! Unfinished {operation.kind}: ")
             message.append(operation.branch, style=f"{BRANCH} on #121212")
             message.append(" onto ")
             message.append(operation.destination, style=f"{MAIN} on #121212")
             if operation.commits:
-                step = min(operation.index, len(operation.commits) - 1)
+                completed_offset = 1 if operation.phase == "paused" else 0
+                step = max(0, min(operation.index - completed_offset, len(operation.commits) - 1))
                 message.append(f", stopped at {step + 1}/{len(operation.commits)} (")
                 message.append(operation.commits[step][:8], style=f"{SHA} on #121212")
                 message.append(")")

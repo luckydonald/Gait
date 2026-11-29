@@ -1,0 +1,170 @@
+"""Pilot flows for setup, progress, abort, and operation summaries."""
+
+import asyncio
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+from textual.pilot import Pilot
+
+from gait.core.git.repo import Repository
+from gait.core.sequencer import RunControl, Sequencer
+from gait.core.state import OperationKind, OperationPhase, OperationState
+from gait.ui.app import GaitApp
+from gait.ui.dialogs.confirm import ConfirmDialog
+from gait.ui.dialogs.picker import PickerDialog
+from gait.ui.screens.dashboard import Dashboard
+from gait.ui.screens.preview import OperationPreview
+from gait.ui.screens.progress import Progress
+from gait.ui.screens.result import OperationResult
+from gait.ui.screens.setup import OperationSetup
+from gait.ui.widgets.chrome import KeyFooter
+from tests.fixtures.demo_repo import DemoRepo, git
+from tests.test_navigation import stable_ui as stable_ui
+from tests.test_sequencer import plan_for
+from tests.test_skeleton import SnapCompare
+
+
+async def wait_for_phase(app: GaitApp, pilot: Pilot[None], phase: OperationPhase) -> OperationState:
+    async with asyncio.timeout(8):
+        while app.operation is None or app.operation.phase != phase:
+            await pilot.pause(0.05)
+    return app.operation
+
+
+async def test_setup_preview_stops_on_real_conflicts_and_aborts(stable_ui: DemoRepo) -> None:
+    app = GaitApp(stable_ui.main)
+    async with app.run_test(size=(100, 30)) as pilot:
+        await pilot.pause()
+        assert isinstance(app.screen, Dashboard)
+        await pilot.press("r")
+        assert isinstance(app.screen, OperationSetup)
+        assert app.screen.plan and len(app.screen.plan.commits) == 4
+        await pilot.press("up", "up")
+        assert "⏎) change branch" in app.screen.query_one(KeyFooter).render().plain
+        await pilot.press("enter")
+        assert isinstance(app.screen, PickerDialog)
+        await pilot.press("escape", "down", "enter")
+        assert isinstance(app.screen, PickerDialog)
+        await pilot.press("escape", "tab")
+        assert isinstance(app.screen, OperationSetup) and app.screen.kind == "merge"
+        await pilot.press("tab", "s")
+        assert isinstance(app.screen, OperationPreview)
+        await pilot.press("s")
+        assert isinstance(app.screen, Progress)
+        state = await wait_for_phase(app, pilot, "conflict")
+        assert state.index == 2
+        await pilot.press("A")
+        assert isinstance(app.screen, ConfirmDialog)
+        await pilot.press("left", "enter")
+        async with asyncio.timeout(8):
+            while not isinstance(app.screen, OperationResult):
+                await pilot.pause(0.05)
+        assert app.screen.aborted
+        assert app.operation is None
+        await pilot.press("escape")
+        async with asyncio.timeout(8):
+            while type(app.screen) is not Dashboard:
+                await pilot.pause(0.05)
+    assert git(stable_ui.feature, stable_ui.env, "rev-parse", "HEAD") == stable_ui.branch_tip
+
+
+async def test_restart_opens_paused_progress_and_can_leave_for_continue(stable_ui: DemoRepo) -> None:
+    repo = await Repository.open(stable_ui.main)
+    seq = Sequencer(repo)
+    await seq.start(await plan_for(repo, "rebase"))
+    paused = await seq.advance(RunControl(True))
+    assert paused.phase == "paused"
+
+    app = GaitApp(stable_ui.main)
+    async with app.run_test(size=(100, 30)) as pilot:
+        await pilot.press("c")
+        assert isinstance(app.screen, Progress)
+        assert "␣) resume" in app.screen.query_one(KeyFooter).render().plain
+        await pilot.press("C")
+    assert "gait continue" in app.exit_message
+    assert seq.store.load_operation() == paused
+
+
+async def test_abort_cli_restores_saved_operation(isolated_demo: DemoRepo) -> None:
+    demo = isolated_demo
+    repo = await Repository.open(demo.main)
+    seq = Sequencer(repo)
+    await seq.start(await plan_for(repo, "rebase"))
+    assert (await seq.advance(RunControl(True))).phase == "paused"
+    executable = Path(sys.executable).with_name("gait")
+
+    result = subprocess.run([executable, "abort"], cwd=demo.main, text=True, capture_output=True)
+
+    assert result.returncode == 0
+    assert result.stdout.startswith("gait: rebase aborted. feature/polls restored from bak/")
+    assert seq.store.load_operation() is None
+    assert await repo.resolve("feature/polls") == demo.branch_tip
+    assert await repo.resolve("deploy4") == demo.main_tip
+
+
+async def test_abort_cli_adopted_git_merge(isolated_demo: DemoRepo) -> None:
+    repo = await Repository.open(isolated_demo.feature)
+    await repo.git.run("merge", "deploy4", check=False)
+    executable = Path(sys.executable).with_name("gait")
+    result = subprocess.run([executable, "abort"], cwd=isolated_demo.main, text=True, capture_output=True)
+    assert result.returncode == 0
+    assert result.stdout == "gait: merge aborted. Git restored DTB-polls.\n"
+    assert not (await repo.status()).dirty
+
+
+@pytest.mark.parametrize(
+    "screen_id",
+    [
+        "S03", "S03-branch", "S03-main", "S03-merge", "S05a", "S05a-merge",
+        "S05", "S05-paused", "S05-merge", "S26", "S26-failure", "S28",
+    ],
+)
+def test_operation_snapshot(screen_id: str, stable_ui: DemoRepo, snap_compare: SnapCompare) -> None:
+    demo = stable_ui
+    app = GaitApp(demo.main)
+    kind: OperationKind = "merge" if screen_id.endswith("-merge") else "rebase"
+
+    async def drive(pilot: Pilot[None]) -> None:
+        await pilot.pause()
+        repo = app.view.repo
+        if screen_id in {"S05", "S05-paused", "S05-merge", "S26", "S26-failure", "S28"}:
+            source = "feature/polls"
+            if screen_id == "S26":
+                await repo.git.run("branch", "feature/clean", "feature/polls~3")
+                source = "feature/clean"
+            plan = await plan_for(repo, kind, source)
+            seq = Sequencer(repo)
+            state = await seq.start(plan)
+            app.operation = state
+            if screen_id == "S26":
+                app.operation = await seq.advance()
+                app.show_operation_result(app.operation, "")
+            elif screen_id == "S26-failure":
+                from gait.core.abort import AbortReport
+
+                stopped = await seq.abort()
+                app.operation = None
+                app.show_operation_result(None, AbortReport.from_state(stopped).message, aborted=True)
+            elif screen_id == "S28":
+                app.confirm_abort(app.abort_confirmed)
+            else:
+                if screen_id == "S05-paused":
+                    state = await seq.advance(RunControl(True))
+                elif screen_id == "S05":
+                    state = (await seq.advance(RunControl(True))).model_copy(update={"phase": "ready"})
+                app.operation = state
+                app.push_screen(Progress(state, plan.commits, auto_run=False))
+            await pilot.pause()
+            return
+        await pilot.press("m" if kind == "merge" else "r")
+        if screen_id == "S03-branch":
+            await pilot.press("up", "up", "enter")
+        elif screen_id == "S03-main":
+            await pilot.press("up", "enter")
+        elif screen_id.startswith("S05a"):
+            await pilot.press("enter")
+        await pilot.pause(0.2)
+
+    assert snap_compare(app, terminal_size=(100, 30), run_before=drive)

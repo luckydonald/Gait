@@ -1,7 +1,10 @@
 """Gait's Textual application and screen routing."""
 
+import asyncio
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 from shutil import which
+from subprocess import CalledProcessError
 from typing import ClassVar
 
 from pydantic import ValidationError
@@ -10,16 +13,24 @@ from textual.binding import Binding, BindingType
 from textual.events import Event, Key
 from textual.widgets import Static
 
+from gait.core.abort import abort_operation
 from gait.core.git.details import CommitDetails, commit_patch
 from gait.core.git.repo import Commit, Repository
 from gait.core.git.runner import CommandError
-from gait.core.state import OperationState, StateStore, UiState
+from gait.core.operation import OperationError, OperationPlan
+from gait.core.sequencer import Sequencer
+from gait.core.shorten import shorten_branch
+from gait.core.state import CommitEdit, OperationState, StateStore, UiState
 from gait.ui.dialogs.confirm import ConfirmDialog
 from gait.ui.dialogs.help import HelpDialog
 from gait.ui.screens.base import HELP, QUIT, GaitScreen
 from gait.ui.screens.dashboard import Dashboard
 from gait.ui.screens.history import CommitList, PatchView
+from gait.ui.screens.preview import OperationPreview
+from gait.ui.screens.progress import Progress
 from gait.ui.screens.repository_view import CheckoutRow, RepositoryView, load_repository_view
+from gait.ui.screens.result import OperationResult
+from gait.ui.screens.setup import OperationSetup, SetupKind
 from gait.ui.widgets.chrome import KeyFooter, TitleBar, TitleContext
 
 
@@ -38,11 +49,16 @@ class GaitApp(App[None]):
         self.recent: list[Commit] = []
         self.operation: OperationState | None = None
         self.ui_state = UiState()
+        self.exit_message = ""
 
     @property
     def view(self) -> RepositoryView:
         assert self.repository_view is not None
         return self.repository_view
+
+    @property
+    def active_operation(self) -> OperationState | None:
+        return self.operation if self.operation is not None and self.operation.phase != "completed" else None
 
     @property
     def title_context(self) -> TitleContext:
@@ -59,10 +75,13 @@ class GaitApp(App[None]):
             counts = f"↑{status.counts.ahead} ↓{status.counts.behind} {status.upstream.split('/')[0]}"
         space = view.overview.workspace_at(root) if view.overview else None
         paseo = f"paseo {space.title} ✓" if space else ("paseo ✓" if view.paseo else "")
-        operation = self.operation
+        operation = self.active_operation
         mode = ""
         if operation:
-            progress = f" {min(operation.index + 1, len(operation.commits))}/{len(operation.commits)}" if operation.commits else ""
+            progress = ""
+            if operation.kind != "merge" and operation.commits:
+                offset = 0 if operation.phase == "paused" else 1
+                progress = f" {min(operation.index + offset, len(operation.commits))}/{len(operation.commits)}"
             mode = f"{operation.kind.upper()}{progress} {operation.branch} → {operation.destination}"
         return TitleContext(view.primary, checkout, branch, role, counts, paseo, mode)
 
@@ -117,14 +136,143 @@ class GaitApp(App[None]):
     async def dashboard_action(self, name: str, row: CheckoutRow | None, *, screen: GaitScreen) -> None:
         if name == "log":
             await self.show_commits(self.view.main_branch)
-            return
-        if name in {"resume", "abort"} and self.operation is None and self.view.adopted is None:
+        elif name == "rebase" or name == "merge":
+            await self.show_setup(name, row, screen)
+        elif name == "resume" and self.active_operation is not None:
+            await self.show_progress(self.active_operation)
+        elif name == "abort" and (self.active_operation is not None or self.view.adopted is not None):
+            self.confirm_abort(self.abort_confirmed)
+        elif name in {"resume", "abort"} and self.view.adopted is None:
             screen.reason("There is no Git operation in progress.")
+        else:
+            screen.reason("This action is unavailable.")
+
+    async def show_setup(self, kind: SetupKind, row: CheckoutRow | None, screen: GaitScreen) -> None:
+        if self.active_operation is not None or self.view.adopted is not None:
+            screen.reason("Finish or abort the current operation first.")
             return
-        screen.reason("This action is unavailable.")
+        available = await self.view.repo.branches()
+        destination = next((branch for branch in available if not branch.remote and branch.name == self.view.main_branch), None)
+        if destination is None:
+            screen.reason("The main branch must have a commit before you start.")
+            return
+        chosen = row.branch if row and row.branch and row.branch.ref != destination.ref else None
+        if chosen is None or (chosen.remote and kind == "rebase"):
+            chosen = next(
+                (item.branch for item in self.view.rows if item.branch and not item.branch.remote and item.branch.ref != destination.ref),
+                None,
+            )
+        if chosen is None:
+            screen.reason("There is no other branch to replay.")
+            return
+        self.push_screen(OperationSetup(kind, chosen, destination))
+
+    async def start_operation(
+        self, screen: GaitScreen, plan: OperationPlan, edits: dict[str, CommitEdit],
+    ) -> None:
+        try:
+            state = await Sequencer(self.view.repo).start(plan, edits)
+        except (RuntimeError, OSError, CalledProcessError) as error:
+            screen.reason(str(error))
+            return
+        self.operation = state
+        self.push_screen(Progress(state, plan.commits))
+
+    async def preview_message(self, screen: OperationPreview, selection: str) -> None:
+        screen.reason("Message editing is unavailable.")
+
+    async def show_progress(self, state: OperationState) -> None:
+        repo = self.view.repo
+        slots = asyncio.Semaphore(8)
+
+        async def read_commit(sha: str) -> Commit:
+            async with slots:
+                return (await repo.log(sha, 1))[0]
+
+        commits = await asyncio.gather(*(read_commit(sha) for sha in state.commits))
+        self.push_screen(Progress(state, tuple(commits)))
+
+    def show_operation_result(
+        self, state: OperationState | None, message: str, *, failed: bool = False, aborted: bool = False,
+    ) -> None:
+        result = OperationResult(state, message, failed=failed, aborted=aborted)
+        if isinstance(self.screen, Progress):
+            self.switch_screen(result)  # pyright: ignore[reportUnknownMemberType]
+        else:
+            self.push_screen(result)
+
+    def confirm_abort(self, callback: Callable[[bool | None], Awaitable[None]]) -> None:
+        state = self.active_operation
+        if state is not None:
+            kind = state.kind
+            branch = state.branch if kind == "rebase" else state.destination
+            tag = shorten_branch(state.backup, 17)
+            message = f"{branch} will be restored from {tag}.\nManual resolutions so far will be lost."
+        elif self.view.adopted:
+            kind = self.view.adopted[1].kind
+            message = "Git will restore the checkout to its pre-operation state. Manual resolutions so far will be lost."
+        else:
+            return
+        self.push_screen(ConfirmDialog(f"Abort {kind}?", message, "Abort", destructive=True), callback)
+
+    async def abort_confirmed(self, accepted: bool | None) -> None:
+        if accepted:
+            await self.run_abort()
+
+    async def run_abort(self) -> None:
+        repo = self.view.repo
+        try:
+            report = await abort_operation(repo)
+        except (OSError, RuntimeError) as error:
+            self.show_operation_result(self.operation, str(error), failed=True)
+            return
+        self.operation = None
+        await self.refresh_repo(repo)
+        self.show_operation_result(None, report.message, aborted=True)
+
+    async def menu(self) -> None:
+        await self.refresh_repo(self.view.repo)
+        while len(self.screen_stack) > 2:
+            await self.pop_screen()
+
+    def leave_for_continue(self) -> None:
+        self.exit_message = "gait: operation paused. Run gait continue to resume."
+        self.persist_ui()
+        self.exit()
+
+    async def result_cleanup(self, screen: GaitScreen, state: OperationState) -> None:
+        screen.reason("Cleanup is unavailable.")
+
+    def confirm_push(self, state: OperationState) -> None:
+        ref = state.destination_ref if state.kind != "rebase" or state.fast_forward_destination else state.source_ref
+        name = ref.removeprefix("refs/heads/")
+        self.push_screen(
+            ConfirmDialog("Push branch?", f"Push {name} to its configured upstream?", "Push"),
+            lambda accepted: self.push_confirmed(ref, accepted),
+        )
+
+    async def push_confirmed(self, ref: str, accepted: bool | None) -> None:
+        if not accepted or not isinstance(self.screen, GaitScreen):
+            return
+        try:
+            branch = next((branch for branch in await self.view.repo.branches() if branch.ref == ref), None)
+            if branch is None or branch.upstream is None:
+                raise OperationError("Set an upstream before pushing this branch.")
+            name = branch.name
+            remotes = await self.view.repo.remotes()
+            tracking = branch.upstream.removeprefix("refs/remotes/")
+            remote = next((item.name for item in remotes if tracking.startswith(f"{item.name}/")), None)
+            if remote is None:
+                raise OperationError("The upstream does not refer to a configured remote.")
+            upstream = tracking.removeprefix(f"{remote}/")
+            await self.view.repo.git.run("push", "--", remote, f"{ref}:refs/heads/{upstream}")
+        except (OSError, RuntimeError) as error:
+            self.screen.reason(str(error))
+        else:
+            self.notify(f"Pushed {name}.")
 
     def action_help(self) -> None:
-        operation = self.operation
+        operation = self.active_operation
         if operation:
             self.push_screen(HelpDialog(operation.destination, operation.branch))
         else:
@@ -132,7 +280,7 @@ class GaitApp(App[None]):
 
     async def action_quit(self) -> None:
         self.persist_ui()
-        if self.operation or (self.repository_view and self.view.adopted):
+        if self.active_operation or (self.repository_view and self.view.adopted):
             self.push_screen(
                 ConfirmDialog("Quit Gait?", "The operation is still in progress. Run gait continue to resume.", "Quit"),
                 self.confirm_quit,

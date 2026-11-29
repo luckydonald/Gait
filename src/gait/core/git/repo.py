@@ -52,6 +52,7 @@ class Commit:
     subject: str
     author: str
     authored_at: str
+    email: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -196,16 +197,24 @@ class Repository:
             if ref == "HEAD" and (await self.status()).head is None:
                 return []
             raise
+        return await self.read_log(f"-{limit}", sha)
+
+    async def commits_between(self, base: str, tip: str, *, omit_merges: bool = False) -> list[Commit]:
+        base_sha, tip_sha = await asyncio.gather(self.resolve(base), self.resolve(tip))
+        args = ("--no-merges",) if omit_merges else ()
+        return await self.read_log("--reverse", "--topo-order", *args, f"{base_sha}..{tip_sha}")
+
+    async def read_log(self, *args: str) -> list[Commit]:
         output = await self.git.text(
-            "log", "-z", f"-{limit}", "--format=%H%x00%h%x00%P%x00%as%x00%s%x00%an%x00%aI", sha, "--"
+            "log", "-z", "--format=%H%x00%h%x00%P%x00%as%x00%s%x00%an%x00%aI%x00%ae", *args, "--"
         )
-        commits: list[Commit] = []
         if not output:
-            return commits
+            return []
         fields = output.removesuffix("\0").split("\0")
-        for full, short, parents, date, subject, author, authored_at in batched(fields, 7, strict=True):
-            commits.append(Commit(full, short, tuple(parents.split()), date, subject, author, authored_at))
-        return commits
+        return [
+            Commit(full, short, tuple(parents.split()), date, subject, author, authored_at, email)
+            for full, short, parents, date, subject, author, authored_at, email in batched(fields, 8, strict=True)
+        ]
 
     async def remotes(self) -> list[Remote]:
         async def load(name: str) -> Remote:

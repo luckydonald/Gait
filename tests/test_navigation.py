@@ -126,7 +126,7 @@ def open_mock_operation(demo: DemoRepo) -> None:
     shas = git(demo.feature, demo.env, "rev-list", f"{demo.fork}..HEAD").splitlines()
     store.save_operation(OperationState(
         kind="rebase", worktree=demo.feature, branch="feature/polls", destination="deploy4", commits=shas,
-        index=2, phase="paused",
+        index=3, phase="paused",
     ))
 
 

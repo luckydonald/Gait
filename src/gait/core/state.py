@@ -1,7 +1,10 @@
 """Persistent operation data and per-screen preferences."""
 
+import fcntl
 import os
 import tempfile
+from collections.abc import Generator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Literal
 
@@ -10,6 +13,22 @@ from pydantic import BaseModel, Field
 from gait.core.git.repo import Repository
 
 type OperationKind = Literal["rebase", "merge", "cherry-pick", "patch", "revert"]
+type OperationPhase = Literal["setup", "ready", "applying", "conflict", "committing", "paused", "finishing", "completed"]
+type ConflictMode = Literal["direct", "continue"]
+
+
+class OperationBusy(RuntimeError):
+    pass
+
+
+class CommitEdit(BaseModel):
+    message: str | None = None
+    author_name: str | None = None
+    author_email: str | None = None
+    author_date: str | None = None
+    committer_name: str | None = None
+    committer_email: str | None = None
+    committer_date: str | None = None
 
 
 class OperationState(BaseModel):
@@ -19,8 +38,25 @@ class OperationState(BaseModel):
     destination: str
     commits: list[str] = Field(default_factory=list)
     index: int = 0
-    phase: str = "setup"
+    phase: OperationPhase = "setup"
+    mode: ConflictMode = "direct"
     adopted: bool = False
+    source_ref: str = ""
+    destination_ref: str = ""
+    source_head: str = ""
+    destination_head: str = ""
+    checkout_ref: str = ""
+    backup: str = ""
+    temporary: bool = False
+    fast_forward_destination: bool = True
+    destination_moved: bool = False
+    step_head: str = ""
+    step_tree: str = ""
+    result_head: str = ""
+    edits: dict[str, CommitEdit] = Field(default_factory=dict)
+    prompt_notes: dict[str, dict[str, int]] = Field(default_factory=dict)
+    manual_conflicts: list[str] = Field(default_factory=list)
+    last_error: str = ""
     version: Literal[1] = 1
 
 
@@ -69,7 +105,18 @@ class StateStore:
         self.directory = repo.common_dir / ".gait"
         self.operation_path = self.directory / "state.json"
         self.ui_path = self.directory / "ui.json"
+        self.lock_path = self.directory / "operation.lock"
         self.editor_directory = repo.git_dir / ".gait" / "tmp"
+
+    @contextmanager
+    def operation_lock(self) -> Generator[None]:
+        self.directory.mkdir(parents=True, exist_ok=True)
+        with self.lock_path.open("a") as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                raise OperationBusy("Another Gait process is using this repository's operation.") from None
+            yield
 
     def load_operation(self) -> OperationState | None:
         return load_model(self.operation_path, OperationState)
