@@ -1,7 +1,18 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+Gait is a Python 3.14+ terminal UI and shell CLI for Git operations and conflict resolution. The CLI entry point is `src/gait/cli.py`, and the Textual app starts in `src/gait/ui/app.py`.
 
-**Other projects using this _base_ are expected to overwrite this file.**
+## Development
 
-If the primary working directory (visible in the system prompt) ends with `/base`, read `ai/°base/AGENTS.md` for full codebase guidance.
+Run `uv run pytest` for the test suite, `uv run pyright` for strict type checking, and `uv run gait .` to try the UI.
+UI tests use Textual's Pilot with disposable Git repositories from `tests/fixtures/demo_repo.py`.
+For an intentional UI change, update the affected snapshots with `--snapshot-update` and review the resulting changes under `tests/__snapshots__/`.
+
+The local checkout of `luckydonald/base` is at `~/Documents/programming/Python/base`.
+
+## Cleanup and continuation
+
+- `src/gait/core/cleanup.py` owns the cleanup order and rechecks the refs and worktree before each action. Both the terminal UI and shell command use it.
+- `src/gait/ui/screens/cleanup.py` runs cleanup in a Textual worker so it can redraw the shared `⟳` marker while Git or Paseo is running. Automatic cleanup uses the same steps. Dirty-worktree confirmation grants force for the current step only.
+- `src/gait/core/state.py` stores data under `.gait/` in Git's common directory, so linked worktrees share it. `ui.json` stores the conflict-mode preference, and `state.json` records the mode chosen for the current operation.
+- `src/gait/core/continuation.py` owns the checkpoint and editable `commit-msg.txt` draft. `src/gait/output/continue_text.py` writes the shareable `continue.md` atomically, with absolute paths for files and commands. Clearing the operation also removes the handoff.

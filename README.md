@@ -14,11 +14,29 @@ uv tool install . --editable
 Run `gait /path/to/checkout` from any directory, or run `gait` in the checkout you want to open.
 Use `gait --version` to check the installation.
 
+## Resolve conflicts
+
+Use ←/→ in operation setup to choose **direct editor** or **continue mode**. Gait remembers the last choice for this repository across rebase, merge, and cherry-pick setup.
+
+Continue mode pauses the operation and prints the path to `.gait/continue.md` inside Git's common directory, usually `.git/.gait/continue.md`.
+Share that one path with an AI to give it the operation details, unresolved files, and commands.
+The file uses absolute paths, so it also works when the operation is running in a linked worktree or the AI starts in a different directory.
+`gait continue` updates the handoff if it stops at another conflict.
+Use `gait resolve` to return to the interactive resolver and `gait status` to see the saved operation.
+
 ## Resume a rebase
 
 If the destination branch gains commits during a rebase and fast-forward, Gait pauses before updating the branches.
 Choose **Replay** in the terminal UI or run `gait continue --restack` to replay your resolved commits onto the new tip.
 Use `gait abort` to restore the original feature branch.
+
+## Clean up a merged branch
+
+Select the branch in **Worktrees & workspaces** and press `x`, or run `gait cleanup <branch>`.
+The terminal UI marks the active step with a yellow `⟳` and shows the result of each step.
+Press `a` for **auto all**, Enter or `y` to confirm one step, `n` to skip it, or `q` to leave.
+Automatic cleanup pauses for confirmation before removing a dirty checkout and stops if a step fails.
+Available steps include archiving a Paseo workspace, removing a Git worktree, deleting the merged branch, and clearing its saved operation and handoff. Backup tags remain available.
 
 ## Develop
 
