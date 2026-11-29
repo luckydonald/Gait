@@ -12,6 +12,7 @@ from textual.events import ScreenResume
 from textual.widgets import Static
 
 from gait.core.git.repo import Commit
+from gait.core.git.runner import CommandError
 from gait.core.shorten import cell_width, shorten_branch, take_cells
 from gait.ui.screens.base import ListScreen
 from gait.ui.screens.repository_view import CheckoutRow
@@ -73,9 +74,7 @@ class Dashboard(ListScreen):
                 yield Static(" Worktrees / workspaces", classes="pane-heading")
                 yield SelectList(self.saved, id="dashboard-branches", active=self.saved.pane == "left")
             with Vertical(id="dashboard-right"):
-                heading = Text(" Recent commits on ")
-                heading.append(self.gait.view.main_branch, style=MAIN)
-                yield Static(heading, classes="pane-heading")
+                yield Static(id="dashboard-commit-heading", classes="pane-heading")
                 yield SelectList(
                     self.gait.ui_state.screen("S01-commits"), id="dashboard-commits", active=self.saved.pane == "right"
                 )
@@ -113,7 +112,7 @@ class Dashboard(ListScreen):
         selected = self.query_one("#dashboard-branches", SelectList).selected
         return next((row for row in self.gait.view.rows if selected and row.key == selected.key), None)
 
-    def refresh_rows(self) -> None:
+    async def refresh_rows(self) -> None:
         banner = self.query_one("#resume-banner", Static)
         message = self.resume_banner()
         banner.update(message)
@@ -124,16 +123,39 @@ class Dashboard(ListScreen):
             for row in view.rows if row.branch is not None or row.worktree is not None
         ]
         self.query_one("#dashboard-branches", SelectList).set_rows(rows)
-        self.query_one("#dashboard-commits", SelectList).set_rows(
-            [Row(commit.sha, commit_label(commit)) for commit in self.gait.recent]
-        )
+        await self.refresh_commits()
 
-    def on_mount(self) -> None:
-        self.refresh_rows()
+    async def refresh_commits(self) -> None:
+        view = self.gait.view
+        checkout = self.selected_checkout
+        heading = Text(" Recent commits")
+        commits: list[Commit] = []
+        error_message = ""
+        if checkout and checkout.head:
+            color = MAIN if checkout.name == view.main_branch else BRANCH
+            heading.append(" on ").append(checkout.name, style=color)
+            try:
+                commits = await view.repo.log(checkout.branch.ref if checkout.branch else checkout.head)
+            except (CommandError, OSError) as error:
+                error_message = str(error)
+        if view is not self.gait.view or checkout != self.selected_checkout:
+            return
+        if error_message:
+            self.reason(error_message)
+        self.query_one("#dashboard-commit-heading", Static).update(heading)
+        listing = self.query_one("#dashboard-commits", SelectList)
+        previous = listing.saved.selection
+        listing.set_rows([Row(commit.sha, commit_label(commit)) for commit in commits])
+        if listing.saved.selection != previous:
+            listing.saved.scroll = 0
+            listing.scroll_home(animate=False)
+
+    async def on_mount(self) -> None:
+        await self.refresh_rows()
 
     def on_screen_resume(self, event: ScreenResume) -> None:
         if self.is_mounted:
-            self.refresh_rows()
+            self.call_next(self.refresh_rows)
 
     def branch_label(self, row: CheckoutRow) -> Text:
         view = self.gait.view
@@ -143,7 +165,12 @@ class Dashboard(ListScreen):
         label.append(relative_path(row.worktree.path, view.primary) if row.worktree else "–")
         return label
 
-    def action_pane(self, pane: str) -> None:
+    async def selection_changed(self) -> None:
+        if self.saved.pane == "left":
+            await self.refresh_commits()
+        await super().selection_changed()
+
+    async def action_pane(self, pane: str) -> None:
         if pane == "next":
             pane = "right" if self.saved.pane == "left" else "left"
         self.saved.pane = pane
@@ -151,14 +178,12 @@ class Dashboard(ListScreen):
             listing = self.query_one(f"#dashboard-{name}", SelectList)
             listing.active = condition
             listing.redraw()
-        self.selection_changed()
+        await super().selection_changed()
 
     async def action_open(self) -> None:
-        if self.saved.pane == "right":
-            commit = self.listing.selected
-            await self.gait.show_commits(self.gait.view.main_branch, commit.key if commit else None)
-        elif chosen := self.selected_checkout:
-            await self.gait.show_checkout_commits(chosen)
+        if chosen := self.selected_checkout:
+            commit = self.listing.selected if self.saved.pane == "right" else None
+            await self.gait.show_checkout_commits(chosen, commit.key if commit else None)
 
     def action_worktrees(self) -> None:
         from gait.ui.screens.worktrees import Worktrees

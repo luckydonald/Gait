@@ -506,3 +506,5 @@ The remaining design question is whether to train `git rerere` from prior base m
 
 › Memories is fine, the existing path, not a new one.
 
+› The main screen, the right side (recent commits) should show those of the current selection (branch) on the left.
+

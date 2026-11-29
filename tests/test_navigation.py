@@ -18,6 +18,7 @@ from gait.ui.screens.dashboard import Dashboard
 from gait.ui.screens.history import CommitFiles, CommitList, CommitReview, PatchView
 from gait.ui.screens.worktrees import Worktrees
 from gait.ui.widgets.chrome import KeyFooter, ReasonBanner
+from gait.ui.widgets.select_list import SelectList
 from tests.fixtures.demo_repo import DemoRepo, git
 from tests.test_skeleton import SnapCompare
 
@@ -73,6 +74,35 @@ async def test_dashboard_history_and_restore(stable_ui: DemoRepo) -> None:
         await pilot.press("w")
         assert isinstance(restarted.screen, Worktrees)
         assert restarted.screen.chosen and restarted.screen.chosen.name == "feature/polls"
+
+
+async def test_dashboard_recent_commits_follow_selected_branch(stable_ui: DemoRepo) -> None:
+    app = GaitApp(stable_ui.main)
+    async with app.run_test(size=(100, 30)) as pilot:
+        await pilot.pause()
+        dashboard = app.screen
+        assert isinstance(dashboard, Dashboard)
+        heading = dashboard.query_one("#dashboard-commit-heading", Static)
+        commits = dashboard.query_one("#dashboard-commits", SelectList)
+        assert commits.rows[0].key == stable_ui.main_tip
+
+        await pilot.press("end")
+        assert str(heading.content).strip() == "Recent commits on base/base"
+        assert commits.rows[0].key == git(stable_ui.main, stable_ui.env, "rev-parse", "base/base")
+
+        await pilot.press("home", "down")
+        assert str(heading.content).strip() == "Recent commits on feature/polls"
+        assert commits.rows[0].key == stable_ui.branch_tip
+        assert stable_ui.main_tip not in {row.key for row in commits.rows}
+
+        await pilot.press("right", "down", "enter")
+        history = current_screen(app)
+        assert isinstance(history, CommitList)
+        assert history.ref == "refs/heads/feature/polls"
+        assert history.saved.selection == commits.rows[1].key
+        await pilot.press("escape", "left", "up")
+        assert str(heading.content).strip() == "Recent commits on deploy4"
+        assert commits.selected and commits.selected.key == stable_ui.main_tip
 
 
 async def test_filter_help_and_reason_lifetime(stable_ui: DemoRepo) -> None:

@@ -77,7 +77,6 @@ class GaitApp(App[None]):
         self.checkout = path.resolve()
         self.repository_view: RepositoryView | None = None
         self.store: StateStore | None = None
-        self.recent: list[Commit] = []
         self.operation: OperationState | None = None
         self.ui_state = UiState()
         self.exit_message = ""
@@ -202,10 +201,7 @@ class GaitApp(App[None]):
         return pending_sha(state)
 
     async def refresh_repo(self, repo: Repository) -> None:
-        view = await load_repository_view(repo)
-        self.repository_view = view
-        main = next((row.branch for row in view.rows if row.name == view.main_branch and row.branch and not row.branch.remote), None)
-        self.recent = await repo.log(main.sha if main else "HEAD")
+        self.repository_view = await load_repository_view(repo)
 
     def persist_ui(self) -> None:
         if self.store:
@@ -215,12 +211,12 @@ class GaitApp(App[None]):
         commits = await self.view.repo.log(ref)
         self.push_screen(CommitList(ref, commits, selected))
 
-    async def show_checkout_commits(self, row: CheckoutRow) -> None:
+    async def show_checkout_commits(self, row: CheckoutRow, selected: str | None = None) -> None:
         if row.head is None:
             if isinstance(self.screen, GaitScreen):
                 self.screen.reason("This row has no Git commits.")
             return
-        await self.show_commits(row.branch.ref if row.branch else row.head)
+        await self.show_commits(row.branch.ref if row.branch else row.head, selected)
 
     async def show_patch(self, details: CommitDetails, path: Path | None = None) -> None:
         patch = await commit_patch(self.view.repo, details.commit.sha, path)

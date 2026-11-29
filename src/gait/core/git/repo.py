@@ -97,9 +97,10 @@ def parse_worktrees(text: str) -> list[Worktree]:
             attributes[key] = value
         if "worktree" not in attributes:
             continue
+        head = attributes.get("HEAD", "")
         worktrees.append(
             Worktree(
-                Path(attributes["worktree"]), attributes.get("HEAD"), attributes.get("branch"),
+                Path(attributes["worktree"]), head if head.strip("0") else None, attributes.get("branch"),
                 "bare" in attributes, attributes.get("locked"), attributes.get("prunable"),
             )
         )

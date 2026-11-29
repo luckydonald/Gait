@@ -103,12 +103,12 @@ class OperationPreview(BindingLabels, ListScreen):
             return "continue"
         return default
 
-    def action_move(self, offset: int) -> None:
+    async def action_move(self, offset: int) -> None:
         if self.plan.kind == "merge":
             self.listing.go(len(self.listing.rows) - (1 if offset > 0 else 2))
-            self.selection_changed()
+            await self.selection_changed()
         else:
-            super().action_move(offset)
+            await super().action_move(offset)
 
     async def action_open(self) -> None:
         selection = self.saved.selection

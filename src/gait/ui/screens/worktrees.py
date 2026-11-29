@@ -81,8 +81,8 @@ class Worktrees(ListScreen):
         self.listing.set_rows([Row(row.key, self.row_label(row)) for row in rows])
         await self.update_details()
 
-    def selection_changed(self) -> None:
-        super().selection_changed()
+    async def selection_changed(self) -> None:
+        await super().selection_changed()
         self.run_worker(self.update_details(), group="worktree-details", exclusive=True)
 
     async def update_details(self) -> None:

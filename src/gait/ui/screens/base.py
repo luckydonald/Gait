@@ -81,18 +81,18 @@ class ListScreen(GaitScreen):
     def listing(self) -> SelectList:
         return self.query_one(SelectList)
 
-    def action_move(self, offset: int) -> None:
+    async def action_move(self, offset: int) -> None:
         self.listing.move(offset)
-        self.selection_changed()
+        await self.selection_changed()
 
-    def action_page(self, direction: int) -> None:
+    async def action_page(self, direction: int) -> None:
         self.listing.page(direction)
-        self.selection_changed()
+        await self.selection_changed()
 
-    def action_edge(self, position: int) -> None:
+    async def action_edge(self, position: int) -> None:
         self.listing.go(position if position >= 0 else len(self.listing.rows) - 1)
-        self.selection_changed()
+        await self.selection_changed()
 
-    def selection_changed(self) -> None:
+    async def selection_changed(self) -> None:
         self.gait.persist_ui()
         self.refresh_bindings()
