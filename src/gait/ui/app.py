@@ -21,11 +21,13 @@ from gait.core.conflicts.models import Choice
 from gait.core.conflicts.review import Review, review_conflict
 from gait.core.conflicts.session import ConflictSession
 from gait.core.continuation import continue_operation, files_digest, operation_repo, prepare_handoff
+from gait.core.fetch import FetchReport
 from gait.core.git.details import CommitDetails, commit_patch
 from gait.core.git.repo import Branch, Commit, Repository
 from gait.core.git.runner import CommandError
 from gait.core.replay_worktrees import operation_checkout
 from gait.core.operation import OperationError, OperationPlan
+from gait.core.pull import PullPreview, PullStrategy, fast_forward_pull, prepare_pull, pull_operation
 from gait.core.sequencer import Sequencer
 from gait.core.editing.excerpt import Scratch
 from gait.core.editing.rename_file import parse_rename, render_rename
@@ -45,12 +47,14 @@ from gait.ui.screens.browser import FileBrowser
 from gait.ui.screens.conflict import ConflictOverview
 from gait.ui.screens.cleanup import CleanupScreen
 from gait.ui.screens.dashboard import Dashboard
+from gait.ui.screens.fetch import FetchScreen
 from gait.ui.screens.history import CommitList, PatchView
 from gait.ui.screens.editor import EditJob, EditorWatch
 from gait.ui.screens.hunks import HunkView
 from gait.ui.screens.original import OriginalDiff
 from gait.ui.screens.preview import OperationPreview
 from gait.ui.screens.progress import Progress
+from gait.ui.screens.pull import PullScreen
 from gait.ui.screens.recent import RecentCommits
 from gait.ui.screens.rename import RenameReview
 from gait.ui.screens.repository_view import CheckoutRow, RepositoryView, load_repository_view
@@ -236,6 +240,10 @@ class GaitApp(App[None]):
                 await self.choose_cherry(screen, branch, tuple(commits), cross_repo=False)
         elif name == "rebase" or name == "merge":
             await self.show_setup(name, row, screen)
+        elif name == "fetch":
+            self.push_screen(FetchScreen())
+        elif name == "pull":
+            self.show_pull(screen)
         elif name == "cleanup" and row and row.branch and not row.branch.remote:
             await self.show_cleanup(screen, row.branch.name)
         elif name == "resume" and self.active_operation is not None:
@@ -257,6 +265,35 @@ class GaitApp(App[None]):
             screen.reason("There is no Git operation in progress.")
         else:
             screen.reason("This action is unavailable.")
+
+    def show_pull(self, screen: GaitScreen, reports: tuple[FetchReport, ...] = ()) -> None:
+        if self.active_operation or self.view.adopted:
+            screen.reason("Finish or abort the current operation first.")
+            return
+        screen.run_worker(self.open_pull(screen, reports), group="prepare-pull", exclusive=True)
+
+    async def open_pull(self, screen: GaitScreen, reports: tuple[FetchReport, ...]) -> None:
+        try:
+            preview = await prepare_pull(self.view.repo, fetch=True, reports=reports)
+            await self.refresh_repo(self.view.repo)
+        except (OSError, RuntimeError, ValueError) as error:
+            screen.reason(str(error))
+        else:
+            if self.screen is screen:
+                self.push_screen(PullScreen(preview))
+
+    async def run_pull(self, screen: PullScreen, preview: PullPreview, strategy: PullStrategy) -> None:
+        repo = self.view.repo
+        try:
+            if strategy == "ff-only" or not preview.outgoing or not preview.incoming:
+                message = await fast_forward_pull(repo, preview)
+                await self.refresh_repo(repo)
+                self.show_operation_result(None, message)
+            else:
+                plan = await pull_operation(repo, preview, strategy)
+                await self.start_operation(screen, plan, {})
+        except (OSError, RuntimeError, ValueError) as error:
+            screen.reason(str(error))
 
     async def show_recent(self, branch: Branch, *, replace: bool = False) -> None:
         repo = self.view.repo

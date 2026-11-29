@@ -187,3 +187,8 @@ SelectList {
 .resume-frame {
     width: 72;
 }
+
+#pull-strategies {
+    height: auto;
+    max-height: 3;
+}

@@ -32,11 +32,11 @@ class OperationResult(BindingLabels, GaitScreen):
 
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
         state = self.operation
-        if action == "cleanup" and state and state.kind in {"patch", "cherry-pick"}:
+        if action == "cleanup" and state and (state.kind in {"patch", "cherry-pick"} or not state.fast_forward_destination):
             return False
         if action == "push_result" and state and state.kind == "patch" and not state.push_remote:
             return False
-        if action in {"cleanup", "push_result"} and (self.failed or self.aborted or (state and state.adopted)):
+        if action in {"cleanup", "push_result"} and (self.failed or self.aborted or state is None or state.adopted):
             return False
         return True
 
@@ -63,7 +63,8 @@ class OperationResult(BindingLabels, GaitScreen):
                     message = f"{prefix} from {shorten_branch('bak/' + tag.removesuffix('.'), 16)}."
             return Text(f" ✗ {message}", style=DANGER)
         state = self.operation
-        assert state is not None
+        if state is None:
+            return Text(f" ✓ {self.message}", style=PASEO)
         text = Text()
         if state.adopted:
             text.append(f" ✓ Git {state.kind} completed at {state.result_head[:8]}")

@@ -6,6 +6,7 @@ from rich.text import Text
 from textual.app import ComposeResult
 from textual.binding import Binding, BindingType
 from textual.containers import Horizontal, Vertical
+from textual.events import ScreenResume
 from textual.widgets import Static
 
 from gait.core.git.repo import Branch
@@ -60,6 +61,13 @@ class OperationSetup(BindingLabels, ListScreen):
         if self.saved.selection is None:
             self.saved.selection = "start"
         await self.update_preview()
+
+    def on_screen_resume(self, event: ScreenResume) -> None:
+        if self.is_mounted:
+            branches = {row.branch.ref: row.branch for row in self.gait.view.rows if row.branch}
+            self.source = branches.get(self.source.ref, self.source)
+            self.destination = branches.get(self.destination.ref, self.destination)
+            self.call_after_refresh(self.update_preview)
 
     def binding_label(self, action: str, default: str) -> str:
         if action != "enter_row":
