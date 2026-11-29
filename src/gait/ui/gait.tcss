@@ -59,7 +59,6 @@ SelectList {
 
 #worktree-rows {
     height: auto;
-    max-height: 1fr;
 }
 
 #worktree-details {
@@ -125,6 +124,24 @@ SelectList {
 #picker-list {
     height: auto;
     max-height: 1fr;
+}
+
+PathPicker #repository-path {
+    dock: top;
+}
+
+PathPicker #path-message, CherryDialog #cherry-message {
+    dock: bottom;
+    height: auto;
+}
+
+PathPicker #picker-list, CherryDialog #picker-list {
+    max-height: 100%;
+}
+
+ResumeDialog #picker-list, BaseDirectionDialog #picker-list {
+    dock: bottom;
+    max-height: 100%;
 }
 
 #setup-panes {

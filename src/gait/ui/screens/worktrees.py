@@ -13,6 +13,7 @@ from gait.ui.screens.base import BACK, ListScreen
 from gait.ui.screens.dashboard import column, counts_text
 from gait.ui.screens.repository_view import CheckoutRow
 from gait.ui.theme import BRANCH, DANGER, MAIN, OPERATION, SHA
+from gait.ui.widgets.fitted_pane import FittedPane
 from gait.ui.widgets.select_list import Row, SelectList
 
 
@@ -29,15 +30,16 @@ class Worktrees(ListScreen):
 
     def contents(self) -> ComposeResult:
         view = self.gait.view
-        yield Static(" Worktrees & workspaces\n", classes="pane-heading")
-        header = self.fields("branch", "path", f"vs {view.main_branch}", "state", "paseo workspace", "agents")
-        yield Static(Text("   ").append_text(header))
-        yield SelectList(self.saved, id="worktree-rows")
-        yield Static(id="worktree-details")
-        if view.paseo is None:
-            yield Static(" paseo not found in $PATH, workspace integration disabled", classes="dim")
-        elif view.overview is None:
-            yield Static(" Paseo workspace data is unavailable", classes="dim")
+        with FittedPane(minimum_list_height=1):
+            yield Static(" Worktrees & workspaces\n", classes="pane-heading")
+            header = self.fields("branch", "path", f"vs {view.main_branch}", "state", "paseo workspace", "agents")
+            yield Static(Text("   ").append_text(header))
+            yield SelectList(self.saved, id="worktree-rows")
+            yield Static(id="worktree-details")
+            if view.paseo is None:
+                yield Static(" paseo not found in $PATH, workspace integration disabled", classes="dim")
+            elif view.overview is None:
+                yield Static(" Paseo workspace data is unavailable", classes="dim")
 
     def fields(
         self, branch: str, path: str, counts: str | Text, state: str, workspace: str, agents: str,
@@ -80,6 +82,7 @@ class Worktrees(ListScreen):
     async def on_mount(self) -> None:
         rows = [row for row in self.gait.view.rows if row.worktree is not None or row.workspace is not None]
         self.listing.set_rows([Row(row.key, self.row_label(row)) for row in rows])
+        self.query_one(FittedPane).refit()
         await self.update_details()
 
     async def selection_changed(self) -> None:
@@ -91,6 +94,7 @@ class Worktrees(ListScreen):
         detail = self.query_one("#worktree-details", Static)
         if row is None:
             detail.update("")
+            self.query_one(FittedPane).refit()
             return
         text = Text(f" {row.name}\n", style=MAIN if row.name == self.gait.view.main_branch else BRANCH)
         if row.head:
@@ -105,6 +109,7 @@ class Worktrees(ListScreen):
             activity = ", ".join(f"{count} {state}" for state, count in states.items()) or "no agents"
             text.append(f'   paseo        workspace "{row.workspace.title}", {activity}', style="white")
         detail.update(text)
+        self.query_one(FittedPane).refit()
 
     async def action_open(self) -> None:
         if self.chosen:

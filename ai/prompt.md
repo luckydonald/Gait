@@ -1476,3 +1476,21 @@ Server: srv_7-lEIHx6hO-F
 > - [Answer (`3002` chars, `2.95 KB`)](output/agents/021.bz4gduzw9/result.md)
 > - [Raw log (`4448` chars, `4.36 KB`)](/private/tmp/claude-501/-Users-user-Documents-programming-Python-Gait/f356605b-3375-48f6-82b4-75c5a7958775/tasks/bz4gduzw9.output)
 
+❯ Check that other screen, too.
+
+❯ Plan accepted, auto mode.
+
+❯ <paseo-system version="1" kind="agent-notification" source-agent-id="cd3a0c20-86a2-4ffd-95c7-07c3c6c40fd9" message-id="1ec1db4a-2e95-402d-b4b1-063a1cb61a4e" source-server-id="srv_7-lEIHx6hO-F" source-agent-title="Gait: fit worktrees list and pickers to small windows" event="finished">
+Agent cd3a0c20-86a2-4ffd-95c7-07c3c6c40fd9 (Gait: fit worktrees list and pickers to small windows) finished.
+
+Server: srv_7-lEIHx6hO-F
+</paseo-system>
+
+❯ Task Notification:
+> - Task `blg31cwuq` <kbd>completed</kbd>
+> - Tool `toolu_01AUZkbD3XLcei2T7qEcwhiQ`
+> - > Background command "Wait for the second Codex agent to finish" completed (exit code 0)
+> - [Query (`86` chars, `86 B`)](output/agents/022.blg31cwuq/prompt.md)
+> - [Answer (`3002` chars, `2.93 KB`)](output/agents/022.blg31cwuq/result.md)
+> - [Raw log (`5082` chars, `4.96 KB`)](/private/tmp/claude-501/-Users-user-Documents-programming-Python-Gait/f356605b-3375-48f6-82b4-75c5a7958775/tasks/blg31cwuq.output)
+
