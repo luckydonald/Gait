@@ -87,7 +87,6 @@ class OperationState(BaseModel):
 
 class ScreenState(BaseModel):
     selection: str | None = None
-    pane: str = "left"
     multi_select: list[str] = Field(default_factory=list)
     scroll: int = 0
     filter: str = ""

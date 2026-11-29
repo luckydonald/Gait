@@ -2,6 +2,7 @@
 
 from datetime import datetime
 
+from rich.syntax import Syntax
 from rich.text import Text
 
 from gait.core.git.details import CommitDetails
@@ -44,3 +45,21 @@ def detail_heading(details: CommitDetails) -> tuple[Text, Text]:
     parents = ", ".join(parent[:7] for parent in commit.parents)
     metadata = Text(f" {commit.author} · {when}" + (f" · parent {parents}" if parents else ""), style="dim")
     return heading, metadata
+
+
+def detail_body(details: CommitDetails, *, compact: bool = False) -> Text:
+    text = Text()
+    if details.body:
+        text.append(f"\n   {details.body}\n")
+    for file in details.files:
+        text.append("\n   ")
+        path = file.path.as_posix()
+        text.append_text(Text(f"{path}  ") if compact else column(path, 32))
+        text.append(file.summary)
+    return text
+
+
+def patch_text(patch: str, *, syntax: bool, wrap: bool = False) -> Syntax | Text:
+    if syntax:
+        return Syntax(patch, "diff", theme="ansi_dark", background_color="default", word_wrap=wrap)
+    return Text(patch, no_wrap=not wrap)

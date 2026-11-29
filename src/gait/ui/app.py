@@ -23,7 +23,7 @@ from gait.core.conflicts.review import Review, review_conflict
 from gait.core.conflicts.session import ConflictSession
 from gait.core.continuation import continue_operation, files_digest, operation_repo, prepare_handoff
 from gait.core.fetch import FetchReport
-from gait.core.git.details import CommitDetails, commit_patch
+from gait.core.git.details import CommitDetails, commit_details, commit_patch
 from gait.core.git.repo import Branch, Commit, Repository
 from gait.core.git.runner import CommandError
 from gait.core.replay_worktrees import FAST_FORWARD_DESTINATION, DestinationMoved, DirtyCheckout, operation_checkout
@@ -54,7 +54,7 @@ from gait.ui.screens.checkout_changes import CheckoutChanges
 from gait.ui.screens.cleanup import CleanupScreen
 from gait.ui.screens.dashboard import Dashboard
 from gait.ui.screens.fetch import FetchScreen
-from gait.ui.screens.history import CommitList, PatchView
+from gait.ui.screens.history import CommitFiles, CommitList, CommitReview, PatchView
 from gait.ui.screens.editor import EditJob, EditorWatch
 from gait.ui.screens.hunks import HunkView
 from gait.ui.screens.original import OriginalDiff
@@ -66,8 +66,11 @@ from gait.ui.screens.rename import RenameReview
 from gait.ui.screens.repository_view import CheckoutRow, RepositoryView, load_repository_view
 from gait.ui.screens.result import OperationResult
 from gait.ui.screens.setup import OperationSetup, SetupKind
+from gait.ui.screens.worktrees import Worktrees
 from gait.ui.theme import ahead_behind_text
 from gait.ui.widgets.chrome import KeyFooter, TitleBar, TitleContext
+
+SINGLE_PANE_BELOW = 40
 
 
 class GaitApp(App[None]):
@@ -213,6 +216,21 @@ class GaitApp(App[None]):
     async def refresh_repo(self, repo: Repository) -> None:
         self.repository_view = await load_repository_view(repo)
 
+    async def refresh_changed_checkout(self, checkout: CheckoutRow) -> None:
+        repo = self.view.repo
+        if checkout.branch:
+            try:
+                head = await repo.resolve(checkout.branch.ref)
+            except CommandError:
+                head = None
+            if head == checkout.head:
+                return
+        elif checkout.worktree:
+            tree = next((item for item in await repo.worktrees() if item.path == checkout.worktree.path), None)
+            if tree == checkout.worktree:
+                return
+        await self.refresh_repo(repo)
+
     def persist_ui(self) -> None:
         if self.store:
             self.store.save_ui(self.ui_state)
@@ -221,20 +239,158 @@ class GaitApp(App[None]):
         self.ui_state.conflict_mode = "continue" if self.ui_state.conflict_mode == "direct" else "direct"
         self.persist_ui()
 
-    async def show_commits(self, ref: str, selected: str | None = None) -> None:
-        commits = await self.view.repo.log(ref)
-        self.push_screen(CommitList(ref, commits, selected, in_main=await self.commits_in_main(commits)))
+    @property
+    def single_pane(self) -> bool:
+        return self.size.width < SINGLE_PANE_BELOW
 
-    async def show_checkout_commits(self, row: CheckoutRow, selected: str | None = None) -> None:
-        if row.head is None:
-            if isinstance(self.screen, GaitScreen):
-                self.screen.reason("This row has no Git commits.")
+    def push_history(self, screen: CommitList | CommitReview | CommitFiles | PatchView | Worktrees) -> None:
+        screen.narrow_history = self.single_pane
+        self.push_screen(screen)
+
+    def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
+        if action == "split_history":
+            return not self.single_pane
+        return super().check_action(action, parameters)
+
+    async def sync_history_layout(self) -> None:
+        screen = self.screen
+        if isinstance(screen, Dashboard):
+            screen.call_later(screen.sync_layout)
+        elif isinstance(screen, GaitScreen) and screen.narrow_history and not self.single_pane:
+            screen.narrow_history = False
+            await self.action_split_history()
+
+    async def action_split_history(self) -> None:
+        screen = self.screen
+        if self.single_pane or not isinstance(screen, (Worktrees, CommitList, CommitReview, CommitFiles, PatchView)):
             return
-        await self.show_commits(row.branch.ref if row.branch else row.head, selected)
+        stack = self.screen_stack
+        dashboard = next((item for item in reversed(stack) if isinstance(item, Dashboard)), None)
+        if dashboard is None:
+            screen.reason("The main screen is unavailable.")
+            return
+        try:
+            if isinstance(screen, Worktrees):
+                checkout = next((row for row in dashboard.checkout_rows() if row.key == screen.saved.selection), None)
+                checkout = await self.validate_split_checkout(dashboard, checkout)
+                if checkout is None:
+                    screen.reason("The selected worktree is unavailable in the split view.")
+                    return
+                await dashboard.restore_drill(checkout, 1)
+            elif not await self.restore_history_position(dashboard, screen):
+                return
+        except (CommandError, OSError) as error:
+            screen.reason(str(error))
+            return
+        if self.screen is screen:
+            with self.batch_update():
+                while self.screen is not dashboard:
+                    self.pop_screen()
+
+    async def validate_split_checkout(self, dashboard: Dashboard, row: CheckoutRow | None) -> CheckoutRow | None:
+        if row is None or (row.branch is None and row.worktree is None):
+            return None
+        await self.refresh_changed_checkout(row)
+        return next((current for current in dashboard.checkout_rows() if current.key == row.key), None)
+
+    async def restore_history_position(
+        self, dashboard: Dashboard, screen: CommitList | CommitReview | CommitFiles | PatchView,
+    ) -> bool:
+        chain = self.screen_stack
+        source = next((item for item in reversed(chain) if isinstance(item, (CommitList, RecentCommits))), None)
+        key = None
+        if isinstance(source, CommitList):
+            ref, commits, in_main = source.ref, source.commits, source.in_main
+            key = source.checkout_key
+        elif isinstance(source, RecentCommits):
+            ref, commits, in_main = source.branch.ref, source.ordered_commits(), source.in_main
+        else:
+            checkout = dashboard.selected_checkout
+            ref = checkout.commit_ref if checkout else None
+            key = checkout.key if checkout else None
+            commits, in_main = dashboard.commits, dashboard.in_main
+        def matching_row() -> CheckoutRow | None:
+            rows = [
+                row for row in dashboard.checkout_rows()
+                if row.head and (row.commit_ref == ref or (row.branch and row.branch.name == ref))
+            ]
+            if key is not None:
+                exact = next((row for row in rows if row.key == key), None)
+                if exact is not None:
+                    return exact
+                # Detached worktrees can have identical heads.
+                rows = [row for row in rows if row.branch is not None]
+            return rows[0] if rows else None
+
+        if row := matching_row():
+            await self.refresh_changed_checkout(row)
+        elif ref:
+            await self.refresh_repo(self.view.repo)
+        row = matching_row()
+        if row is None:
+            screen.reason(f"No checkout in the split view matches {ref or 'this commit history'}.")
+            return False
+
+        path = None
+        if isinstance(screen, CommitList):
+            level, sha = 2, screen.saved.selection
+        elif isinstance(screen, CommitFiles):
+            details = screen.review.details
+            assert details is not None
+            level, sha = 4, details.commit.sha
+            changed = {file.path for file in details.files}
+            if screen.chosen and not screen.chosen.directory and screen.chosen.path in changed:
+                path = screen.chosen.path
+            elif changed:
+                path = min(changed)
+        else:
+            level, sha = 3, screen.details.commit.sha
+            if isinstance(screen, PatchView) and screen.file_path is not None:
+                level, path = 5, screen.file_path
+                dashboard.set_syntax(screen.syntax)
+        if self.screen is screen:
+            await dashboard.restore_drill(row, level, sha=sha, path=path, commits=commits, in_main=in_main)
+            return True
+        return False
+
+    async def show_checkout_commits(self, row: CheckoutRow) -> None:
+        screen = self.screen
+        ref = row.commit_ref
+        if row.head is None or ref is None:
+            if isinstance(screen, GaitScreen):
+                screen.reason("This row has no Git commits.")
+            return
+        try:
+            commits = await self.view.repo.log(ref)
+            in_main = await self.commits_in_main(commits)
+        except (CommandError, OSError) as error:
+            if isinstance(screen, GaitScreen):
+                screen.reason(str(error))
+        else:
+            if self.screen is screen:
+                self.push_history(CommitList(ref, commits, in_main=in_main, checkout_key=row.key))
+
+    async def show_commit_details(self, commit: Commit) -> None:
+        screen = self.screen
+        try:
+            details = await commit_details(self.view.repo, commit)
+        except (CommandError, OSError) as error:
+            if isinstance(screen, GaitScreen):
+                screen.reason(str(error))
+        else:
+            if self.screen is screen:
+                self.push_history(CommitReview(details))
 
     async def show_patch(self, details: CommitDetails, path: Path | None = None) -> None:
-        patch = await commit_patch(self.view.repo, details.commit.sha, path)
-        self.push_screen(PatchView(details, patch, path))
+        screen = self.screen
+        try:
+            patch = await commit_patch(self.view.repo, details.commit.sha, path)
+        except (CommandError, OSError) as error:
+            if isinstance(screen, GaitScreen):
+                screen.reason(str(error))
+        else:
+            if self.screen is screen:
+                self.push_history(PatchView(details, patch, path))
 
     async def dashboard_action(self, name: str, row: CheckoutRow | None, *, screen: GaitScreen) -> None:
         if name == "log":

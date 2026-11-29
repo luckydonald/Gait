@@ -33,15 +33,32 @@ Screen {
     height: 1fr;
 }
 
-#dashboard-left {
-    width: 49%;
+.dashboard-pane {
+    width: 1fr;
     height: 1fr;
+}
+
+.dashboard-leading {
+    width: 49%;
     border-right: solid #999999;
 }
 
-#dashboard-right {
-    width: 1fr;
+.drill-heading {
+    background: #444444;
+    color: #eeeeee;
+}
+
+.drill-focused .drill-heading {
+    background: #005f87;
+}
+
+.drill-scroll {
     height: 1fr;
+    scrollbar-size: 0 1;
+}
+
+.drill-content {
+    height: auto;
 }
 
 .pane-heading, #worktree-details {

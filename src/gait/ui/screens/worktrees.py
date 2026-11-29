@@ -9,7 +9,7 @@ from textual.binding import Binding, BindingType
 from textual.widgets import Static
 
 from gait.core.shorten import shortest_path
-from gait.ui.screens.base import BACK, ListScreen
+from gait.ui.screens.base import BACK, SPLIT_VIEW, ListScreen
 from gait.ui.screens.dashboard import counts_text
 from gait.ui.screens.repository_view import CheckoutRow
 from gait.ui.theme import BRANCH, DANGER, MAIN, OPERATION, SHA
@@ -26,8 +26,13 @@ class Worktrees(ListScreen):
         Binding("P", "command('cherry-pick')", "cherry-pick from", key_display="P"),
         Binding("x", "command('cleanup')", "cleanup"),
         Binding("enter", "open", "commits", key_display="⏎"),
+        SPLIT_VIEW,
         BACK,
     ]
+
+    def __init__(self, selected: str | None = None) -> None:
+        super().__init__()
+        self.initial_selection = selected
 
     def contents(self) -> ComposeResult:
         view = self.gait.view
@@ -82,6 +87,8 @@ class Worktrees(ListScreen):
 
     async def on_mount(self) -> None:
         rows = [row for row in self.gait.view.rows if row.worktree is not None or row.workspace is not None]
+        if self.initial_selection and any(row.key == self.initial_selection for row in rows):
+            self.saved.selection = self.initial_selection
         self.listing.set_rows([Row(row.key, self.row_label(row)) for row in rows])
         self.query_one(FittedPane).refit()
         await self.update_details()

@@ -1,5 +1,6 @@
-"""S01 dashboard and its two independently navigable panes."""
+"""S01 dashboard and its drill-down panes."""
 
+from pathlib import Path
 from typing import ClassVar
 
 from rich.text import Text
@@ -9,15 +10,20 @@ from textual.containers import Horizontal, Vertical
 from textual.events import ScreenResume
 from textual.widgets import Static
 
+from gait.core.git.details import CommitDetails, commit_details, commit_patch
 from gait.core.git.repo import Commit
 from gait.core.git.runner import CommandError
 from gait.core.shorten import shorten_branch, shortest_path
 from gait.ui.screens.base import ListScreen
+from gait.ui.screens.history import CommitFiles, CommitList, CommitReview, PatchView
 from gait.ui.screens.repository_view import CheckoutRow
 from gait.ui.theme import BRANCH, DANGER, MAIN, SHA, ahead_behind_text
 from gait.ui.widgets.chrome import BindingLabels
 from gait.ui.widgets.commit_text import column, commit_label
+from gait.ui.widgets.drill_panes import DrillFilesPane, DrillTextPane
 from gait.ui.widgets.select_list import Row, SelectList
+
+CHECKOUT_ACTIONS = {"rebase", "merge", "base", "log", "fetch", "pull"}
 
 
 def counts_text(row: CheckoutRow, main: str) -> str | Text:
@@ -41,25 +47,44 @@ class Dashboard(BindingLabels, ListScreen):
         Binding("f", "fast_forward_or_fetch", "fetch --all"),
         Binding("F", "command('fetch')", "fetch --all", key_display="F"),
         Binding("p", "command('pull')", "pull"),
-        Binding("left", "pane('left')", "switch pane", key_display="←→/tab"),
-        Binding("right", "pane('right')", "switch pane", key_display="←→/tab"),
-        Binding("tab,shift+tab", "pane('next')", "switch pane", key_display="←→/tab"),
+        Binding("left", "drill(-1)", "navigate panes", key_display="←→"),
+        Binding("right", "drill(1)", "navigate panes", key_display="←→"),
+        Binding("shift+tab,escape", "drill(-1)", show=False),
+        Binding("tab", "drill(1)", show=False),
         Binding("enter", "open", "open", key_display="⏎"),
+        Binding("f11", "single_pane", "single pane view", key_display="F11"),
+        Binding("d", "whole_diff", "whole diff"),
+        Binding("h", "syntax", "syntax"),
         Binding("c", "command('resume')", "continue", show=False),
         Binding("A", "command('abort')", "abort", show=False, key_display="A"),
     ]
 
+    def __init__(self) -> None:
+        super().__init__()
+        self.focus_level = 1
+        self.visible_levels: tuple[int, ...] = ()
+        self.commits: list[Commit] = []
+        self.in_main: set[str] = set()
+        self.commit_checkout: tuple[str, str | None] | None = None
+        self.pinned_checkout: tuple[str, str | None] | None = None
+        self.details: CommitDetails | None = None
+        self.files_commit: str | None = None
+        self.patch_key: tuple[str, Path] | None = None
+        self.patch = ""
+        self.syntax = True
+
     def contents(self) -> ComposeResult:
         yield Static(self.resume_banner(), id="resume-banner", markup=False)
         with Horizontal(id="dashboard-panes"):
-            with Vertical(id="dashboard-left"):
+            with Vertical(id="dashboard-left", classes="dashboard-pane"):
                 yield Static(" Worktrees / workspaces", classes="pane-heading")
-                yield SelectList(self.saved, id="dashboard-branches", active=self.saved.pane == "left")
-            with Vertical(id="dashboard-right"):
+                yield SelectList(self.saved, id="dashboard-branches")
+            with Vertical(id="dashboard-right", classes="dashboard-pane"):
                 yield Static(id="dashboard-commit-heading", classes="pane-heading")
-                yield SelectList(
-                    self.gait.ui_state.screen("S01-commits"), id="dashboard-commits", active=self.saved.pane == "right"
-                )
+                yield SelectList(self.gait.ui_state.screen("S01-commits"), id="dashboard-commits", active=False)
+            yield DrillTextPane("Commit details", id="dashboard-details-pane")
+            yield DrillFilesPane(self.gait.ui_state.screen("S01-files"))
+            yield DrillTextPane("File diff", id="dashboard-diff-pane")
 
     def resume_banner(self) -> Text:
         message = Text()
@@ -86,13 +111,60 @@ class Dashboard(BindingLabels, ListScreen):
         return message
 
     @property
+    def branches(self) -> SelectList:
+        return self.query_one("#dashboard-branches", SelectList)
+
+    @property
+    def commit_list(self) -> SelectList:
+        return self.query_one("#dashboard-commits", SelectList)
+
+    @property
+    def files_pane(self) -> DrillFilesPane:
+        return self.query_one(DrillFilesPane)
+
+    @property
+    def details_pane(self) -> DrillTextPane:
+        return self.query_one("#dashboard-details-pane", DrillTextPane)
+
+    @property
+    def diff_pane(self) -> DrillTextPane:
+        return self.query_one("#dashboard-diff-pane", DrillTextPane)
+
+    @property
     def listing(self) -> SelectList:
-        return self.query_one("#dashboard-branches" if self.saved.pane == "left" else "#dashboard-commits", SelectList)
+        if self.focus_level == 2:
+            return self.commit_list
+        if self.focus_level == 4:
+            return self.files_pane.listing
+        return self.branches
+
+    @property
+    def text_pane(self) -> DrillTextPane | None:
+        if self.focus_level == 3:
+            return self.details_pane
+        if self.focus_level == 5:
+            return self.diff_pane
+        return None
 
     @property
     def selected_checkout(self) -> CheckoutRow | None:
-        selected = self.query_one("#dashboard-branches", SelectList).selected
+        selected = self.branches.selected
         return next((row for row in self.checkout_rows() if selected and row.key == selected.key), None)
+
+    @property
+    def checkout_identity(self) -> tuple[str, str | None] | None:
+        row = self.selected_checkout
+        return (row.key, row.head) if row else None
+
+    @property
+    def selected_commit(self) -> Commit | None:
+        selected = self.commit_list.selected
+        return next((commit for commit in self.commits if selected and commit.sha == selected.key), None)
+
+    @property
+    def selected_path(self) -> Path | None:
+        selected = self.files_pane.listing.selected
+        return Path(selected.key) if selected else None
 
     @property
     def remote_selected(self) -> bool:
@@ -100,6 +172,8 @@ class Dashboard(BindingLabels, ListScreen):
         return bool(row and row.branch and row.branch.remote)
 
     def binding_label(self, action: str, default: str) -> str:
+        if action.startswith("move(") and self.text_pane:
+            return "scroll"
         if action == "command('fetch')":
             return default if self.remote_selected else ""
         if self.remote_selected:
@@ -110,9 +184,20 @@ class Dashboard(BindingLabels, ListScreen):
             }.get(action, default)
         return default
 
+    def binding_display(self, action: str, default: str) -> str:
+        return "↑↓/PgUp/PgDn" if action.startswith("move(") and self.text_pane else default
+
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
-        if action == "command" and parameters == ("rebase",):
-            return not self.remote_selected
+        if action == "command" and parameters and parameters[0] in CHECKOUT_ACTIONS:
+            return self.focus_level <= 2 and (parameters != ("rebase",) or not self.remote_selected)
+        if action in {"worktrees", "fast_forward_or_fetch"}:
+            return self.focus_level <= 2
+        if action == "single_pane":
+            return not self.gait.single_pane
+        if action == "whole_diff":
+            return self.focus_level == 3
+        if action == "syntax":
+            return self.focus_level == 5
         return True
 
     def checkout_rows(self) -> tuple[CheckoutRow, ...]:
@@ -122,7 +207,7 @@ class Dashboard(BindingLabels, ListScreen):
             return (incoming, *(row for row in view.rows if row.key != incoming.key))
         return view.rows
 
-    async def refresh_rows(self) -> None:
+    def refresh_checkout_rows(self) -> None:
         banner = self.query_one("#resume-banner", Static)
         message = self.resume_banner()
         banner.update(message)
@@ -131,44 +216,178 @@ class Dashboard(BindingLabels, ListScreen):
             Row(row.key, self.branch_label(row))
             for row in self.checkout_rows() if row.branch is not None or row.worktree is not None
         ]
-        self.query_one("#dashboard-branches", SelectList).set_rows(rows)
-        await self.refresh_commits()
-        self.refresh_bindings()
+        self.branches.set_rows(rows)
+        if self.pinned_checkout != self.checkout_identity:
+            self.pinned_checkout = None
+
+    async def refresh_rows(self) -> None:
+        checkout_key = self.branches.saved.selection
+        sha = self.commit_list.saved.selection
+        self.refresh_checkout_rows()
+        if checkout_key != self.branches.saved.selection:
+            self.focus_level = 1
+        if not self.gait.single_pane or self.focus_level > 1:
+            if self.focus_level <= 2 or self.commit_checkout != self.checkout_identity:
+                await self.refresh_commits()
+                if sha != self.commit_list.saved.selection:
+                    self.focus_level = min(self.focus_level, 2)
+            await self.refresh_drill()
+        else:
+            self.show_levels()
 
     async def refresh_commits(self) -> None:
-        view = self.gait.view
         checkout = self.selected_checkout
-        heading = Text(" Recent commits")
-        commits: list[Commit] = []
-        in_main: set[str] = set()
-        error_message = ""
-        if checkout and checkout.head:
-            color = MAIN if checkout.name == view.main_branch else BRANCH
-            heading.append(" on ").append(checkout.name, style=color)
-            try:
-                commits = await view.repo.log(checkout.branch.ref if checkout.branch else checkout.head)
-                if commits:
-                    in_main = await self.gait.commits_in_main(commits, tip=commits[0].sha)
-            except (CommandError, OSError) as error:
-                error_message = str(error)
-        if view is not self.gait.view or checkout != self.selected_checkout:
+        if checkout is None or checkout.head is None:
+            self.update_commits([], set())
             return
-        if error_message:
-            self.reason(error_message)
+        if self.pinned_checkout == self.checkout_identity:
+            return
+        view = self.gait.view
+        ref = checkout.commit_ref
+        assert ref is not None
+        in_main: set[str]
+        try:
+            commits = await view.repo.log(ref)
+            in_main = await self.gait.commits_in_main(commits, tip=commits[0].sha) if commits else set()
+        except (CommandError, OSError) as error:
+            self.reason(str(error))
+            commits = []
+            in_main = set()
+        if view is self.gait.view and checkout == self.selected_checkout:
+            self.update_commits(commits, in_main)
+
+    def update_commits(self, commits: list[Commit], in_main: set[str]) -> None:
+        self.commit_checkout = self.checkout_identity
+        self.commits, self.in_main = commits, in_main
+        heading = Text(" Recent commits")
+        if checkout := self.selected_checkout:
+            color = MAIN if checkout.name == self.gait.view.main_branch else BRANCH
+            heading.append(" on ").append(checkout.name, style=color)
         self.query_one("#dashboard-commit-heading", Static).update(heading)
-        listing = self.query_one("#dashboard-commits", SelectList)
+        listing = self.commit_list
         previous = listing.saved.selection
         listing.set_rows([Row(commit.sha, commit_label(commit, dim=commit.sha in in_main)) for commit in commits])
         if listing.saved.selection != previous:
             listing.saved.scroll = 0
-            listing.scroll_home(animate=False)
+            listing.scroll_home(animate=False, immediate=True)
+        self.reset_files(self.selected_commit)
+
+    def reset_files(self, commit: Commit | None) -> None:
+        sha = commit.sha if commit else None
+        if self.files_commit == sha:
+            return
+        self.files_commit = sha
+        listing = self.files_pane.listing
+        listing.saved.selection = None
+        listing.saved.scroll = 0
+        listing.set_rows([])
+        listing.scroll_home(animate=False, immediate=True)
+
+    async def load_details(self, commit: Commit) -> bool:
+        if self.details and self.details.commit.sha == commit.sha:
+            return True
+        try:
+            self.details = await commit_details(self.gait.view.repo, commit)
+        except (CommandError, OSError) as error:
+            self.details = None
+            self.details_pane.clear_content()
+            self.reason(str(error))
+            return False
+        self.details_pane.show_details(self.details)
+        self.details_pane.scroll_edge()
+        return True
+
+    async def load_patch(self, details: CommitDetails, path: Path) -> bool:
+        key = details.commit.sha, path
+        if self.patch_key == key:
+            return True
+        try:
+            self.patch = await commit_patch(self.gait.view.repo, *key)
+        except (CommandError, OSError) as error:
+            self.patch_key = None
+            self.diff_pane.clear_content()
+            self.reason(str(error))
+            return False
+        self.patch_key = key
+        self.diff_pane.show_patch(path, self.patch, syntax=self.syntax)
+        self.diff_pane.scroll_edge()
+        return True
+
+    async def refresh_drill(self, *, path: Path | None = None) -> None:
+        commit = self.selected_commit
+        self.reset_files(commit)
+        if self.focus_level >= 2:
+            if commit is None:
+                self.focus_level = 1
+            elif await self.load_details(commit):
+                assert self.details
+                if self.focus_level >= 3:
+                    if not self.details.files:
+                        self.focus_level = 3
+                    elif not self.files_pane.listing.rows or path is not None:
+                        if path is not None:
+                            self.files_pane.listing.saved.selection = path.as_posix()
+                        self.files_pane.show_files(self.details)
+                if self.focus_level >= 4:
+                    selected = self.selected_path
+                    if selected is None:
+                        self.focus_level = 3
+                    elif not await self.load_patch(self.details, selected):
+                        self.focus_level = 4
+            else:
+                self.focus_level = 2
+        self.show_levels()
+
+    def show_levels(self) -> None:
+        level = self.focus_level
+        if self.gait.single_pane:
+            visible = (1,)
+        elif level == 5 or (level == 3 and self.details is not None and not self.details.files):
+            visible = (level - 1, level)
+        else:
+            visible = (level, level + 1)
+        self.visible_levels = visible
+        panes = (
+            self.query_one("#dashboard-left", Vertical),
+            self.query_one("#dashboard-right", Vertical),
+            self.details_pane, self.files_pane, self.diff_pane,
+        )
+        for number, pane in enumerate(panes, 1):
+            pane.display = number in visible
+            pane.set_class(len(visible) == 2 and number == visible[0], "dashboard-leading")
+            pane.set_class(number == level, "drill-focused")
+        for number, listing in ((1, self.branches), (2, self.commit_list), (4, self.files_pane.listing)):
+            if listing.active != (number == level):
+                listing.active = number == level
+                listing.redraw()
+        self.refresh_bindings()
 
     async def on_mount(self) -> None:
+        self.show_levels()
         await self.refresh_rows()
 
     def on_screen_resume(self, event: ScreenResume) -> None:
         if self.is_mounted:
-            self.call_next(self.refresh_rows)
+            self.call_next(self.resume_dashboard)
+
+    async def resume_dashboard(self) -> None:
+        if self.gait.screen is self:
+            try:
+                if checkout := self.selected_checkout:
+                    await self.gait.refresh_changed_checkout(checkout)
+            except (CommandError, OSError) as error:
+                self.reason(str(error))
+            await self.refresh_rows()
+            await self.sync_layout()
+
+    async def sync_layout(self) -> None:
+        if self.gait.screen is not self:
+            return
+        if self.gait.single_pane and self.focus_level > 1:
+            for entry in self.narrow_history_chain():
+                self.gait.push_history(entry)
+        elif self.gait.single_pane != (self.visible_levels == (1,)):
+            await self.refresh_rows()
 
     def branch_label(self, row: CheckoutRow) -> Text:
         view = self.gait.view
@@ -178,33 +397,155 @@ class Dashboard(BindingLabels, ListScreen):
         label.append(shortest_path(row.worktree.path, view.primary) if row.worktree else "–")
         return label
 
+    async def action_move(self, offset: int) -> None:
+        if pane := self.text_pane:
+            pane.scroll_lines(offset * 3)
+        else:
+            await super().action_move(offset)
+
+    async def action_page(self, direction: int) -> None:
+        if pane := self.text_pane:
+            pane.scroll_page(direction)
+        else:
+            await super().action_page(direction)
+
+    async def action_edge(self, position: int) -> None:
+        if pane := self.text_pane:
+            pane.scroll_edge(end=position < 0)
+        else:
+            await super().action_edge(position)
+
     async def selection_changed(self) -> None:
-        if self.saved.pane == "left":
-            await self.refresh_commits()
+        if self.focus_level == 1 and self.checkout_identity != self.pinned_checkout:
+            self.pinned_checkout = None
+        if not self.gait.single_pane:
+            if self.focus_level == 1 and self.checkout_identity != self.commit_checkout:
+                await self.refresh_commits()
+            await self.refresh_drill()
         await super().selection_changed()
 
-    async def action_pane(self, pane: str) -> None:
-        if pane == "next":
-            pane = "right" if self.saved.pane == "left" else "left"
-        self.saved.pane = pane
-        for name, condition in (("branches", pane == "left"), ("commits", pane == "right")):
-            listing = self.query_one(f"#dashboard-{name}", SelectList)
-            listing.active = condition
-            listing.redraw()
-        await super().selection_changed()
+    async def action_drill(self, direction: int) -> None:
+        if direction < 0:
+            if self.focus_level > 1:
+                self.focus_level -= 1
+                if self.focus_level == 1 and self.commit_checkout != self.checkout_identity:
+                    await self.refresh_commits()
+                await self.refresh_drill()
+            return
+        if self.gait.single_pane:
+            await self.open_checkout()
+            return
+        if self.focus_level == 1 and not self.commits:
+            self.reason("This row has no Git commits.")
+            return
+        if self.focus_level == 2 and self.selected_commit is None:
+            self.reason("No commit is selected.")
+            return
+        if self.focus_level == 3 and (self.details is None or not self.details.files):
+            return
+        if self.focus_level < 5:
+            self.focus_level += 1
+            await self.refresh_drill()
+
+    async def open_checkout(self) -> None:
+        if chosen := self.selected_checkout:
+            await self.gait.show_checkout_commits(chosen)
+        else:
+            self.reason("No checkout is selected.")
+
+    def history_list(self) -> CommitList:
+        checkout = self.selected_checkout
+        commit = self.selected_commit
+        assert checkout is not None and commit is not None
+        ref = checkout.commit_ref
+        assert ref is not None
+        return CommitList(ref, self.commits, commit.sha, in_main=self.in_main, checkout_key=checkout.key, unfiltered=True)
+
+    def history_files(self, details: CommitDetails) -> CommitFiles:
+        state = self.gait.ui_state.screen(CommitFiles.screen_id)
+        state.browser_mode = "diff"
+        state.filter = ""
+        state.directory = ""
+        state.scroll = 0
+        state.selection = self.selected_path.as_posix() if self.selected_path else None
+        return CommitFiles(self.gait.view.repo, details)
+
+    def history_patch(self, details: CommitDetails, path: Path) -> PatchView:
+        return PatchView(details, self.patch, path, syntax=self.syntax)
+
+    def narrow_history_chain(self) -> list[CommitList | CommitReview | CommitFiles | PatchView]:
+        level = self.focus_level
+        assert level >= 2
+        history = self.history_list()
+        chain: list[CommitList | CommitReview | CommitFiles | PatchView] = [history]
+        if level >= 3 and (details := self.details):
+            chain.append(CommitReview(details))
+            if level >= 4:
+                chain.append(self.history_files(details))
+                if level == 5 and (path := self.selected_path):
+                    chain.append(self.history_patch(details, path))
+        self.focus_level = 1
+        self.show_levels()
+        return chain
+
+    async def restore_drill(
+        self, row: CheckoutRow, level: int, *, sha: str | None = None, path: Path | None = None,
+        commits: list[Commit] | None = None, in_main: set[str] | None = None,
+    ) -> None:
+        self.branches.saved.selection = row.key
+        self.refresh_checkout_rows()
+        self.focus_level = level
+        if commits is not None:
+            self.pinned_checkout = self.checkout_identity
+            self.commit_list.saved.selection = sha
+            self.update_commits(commits, in_main or set())
+        else:
+            await self.refresh_commits()
+        await self.refresh_drill(path=path)
 
     async def action_open(self) -> None:
-        if chosen := self.selected_checkout:
-            if self.saved.pane == "left" and chosen == self.gait.view.incoming_main:
+        level = self.focus_level
+        if level == 1:
+            chosen = self.selected_checkout
+            if chosen and chosen == self.gait.view.incoming_main:
                 await self.gait.show_main_upstream(self, chosen)
-                return
-            commit = self.listing.selected if self.saved.pane == "right" else None
-            await self.gait.show_checkout_commits(chosen, commit.key if commit else None)
+            else:
+                await self.open_checkout()
+        elif level == 2 and self.selected_commit:
+            self.gait.push_history(self.history_list())
+        elif self.details and level == 3:
+            self.gait.push_history(CommitReview(self.details))
+        elif self.details and level == 4:
+            self.gait.push_history(self.history_files(self.details))
+        elif self.details and level == 5 and (path := self.selected_path):
+            self.gait.push_history(self.history_patch(self.details, path))
 
-    def action_worktrees(self) -> None:
+    async def action_single_pane(self) -> None:
+        if self.focus_level == 1:
+            self.open_worktrees(self.branches.saved.selection)
+        else:
+            await self.action_open()
+
+    def open_worktrees(self, selected: str | None = None) -> None:
         from gait.ui.screens.worktrees import Worktrees
 
-        self.gait.push_screen(Worktrees())
+        self.gait.push_history(Worktrees(selected))
+
+    def action_worktrees(self) -> None:
+        self.open_worktrees()
+
+    async def action_whole_diff(self) -> None:
+        if self.details:
+            await self.gait.show_patch(self.details)
+
+    def set_syntax(self, enabled: bool) -> None:
+        if self.syntax != enabled:
+            self.syntax = enabled
+            if self.patch_key:
+                self.diff_pane.show_patch(self.patch_key[1], self.patch, syntax=enabled)
+
+    def action_syntax(self) -> None:
+        self.set_syntax(not self.syntax)
 
     async def action_fast_forward_or_fetch(self) -> None:
         await self.action_command("fast-forward" if self.remote_selected else "fetch")

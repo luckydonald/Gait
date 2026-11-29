@@ -14,6 +14,16 @@ uv tool install . --editable
 Run `gait /path/to/checkout` from any directory, or run `gait` in the checkout you want to open.
 Use `gait --version` to check the installation.
 
+## Main screen
+
+Use ↑/↓ to select a row or scroll the focused pane.
+Press → or Tab to move from worktrees through commits, commit details, changed files, and the selected file's diff.
+Press ←, Shift+Tab, or Esc to go back.
+The blue highlight shows which pane receives your keys. A gray highlight marks the selection in the other pane.
+
+Enter opens the focused view as a full screen. F11 switches between the full screen and the split view while keeping your selection.
+Below 40 columns, Gait uses full screens and hides F11. Use → and ← to walk through the same views.
+
 ## Resolve conflicts
 
 Use ←/→ in operation setup to choose **direct editor** or **continue mode**. Gait remembers the last choice for this repository across rebase, merge, and cherry-pick setup.

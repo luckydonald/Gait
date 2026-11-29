@@ -30,6 +30,10 @@ class CheckoutRow:
             return "detached"
         return "—"
 
+    @property
+    def commit_ref(self) -> str | None:
+        return self.branch.ref if self.branch else self.head
+
 
 @dataclass(frozen=True, slots=True)
 class RepositoryView:

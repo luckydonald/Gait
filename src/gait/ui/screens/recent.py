@@ -7,13 +7,11 @@ from textual.app import ComposeResult
 from textual.binding import Binding, BindingType
 from textual.widgets import Input, Static
 
-from gait.core.git.details import commit_details
 from gait.core.git.repo import Branch, Commit
 from gait.core.rewrite import pushed_commits
 from gait.core.state import ScreenState
 from gait.ui.dialogs.picker import PickerDialog
 from gait.ui.screens.base import BACK, ListScreen
-from gait.ui.screens.history import CommitReview
 from gait.ui.theme import BRANCH, MAIN
 from gait.ui.widgets.commit_text import commit_label
 from gait.ui.widgets.select_list import Row, SelectList
@@ -159,7 +157,7 @@ class RecentCommits(ListScreen):
             self.saved.expanded.append(selected)
             self.redraw_commits()
         elif commit := self.chosen:
-            self.gait.push_screen(CommitReview(await commit_details(self.gait.view.repo, commit)))
+            await self.gait.show_commit_details(commit)
 
     async def action_branch_picker(self) -> None:
         branches = await self.gait.view.repo.branches()

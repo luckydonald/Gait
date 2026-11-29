@@ -109,6 +109,8 @@ async def test_dashboard_prioritizes_main_upstream_and_opens_reconciliation(stab
         assert dashboard.listing.selected and dashboard.listing.selected.key == "refs/remotes/origin/deploy4"
         assert len([row for row in dashboard.listing.rows if row.key == "refs/remotes/origin/deploy4"]) == 1
         await pilot.press("right")
+        assert dashboard.focus_level == 2
+        assert dashboard.visible_levels == (2, 3)
         assert dashboard.listing.selected and dashboard.listing.selected.key == fixture.incoming
         await pilot.press("left", "enter")
         screen = current_screen(app)
@@ -123,6 +125,29 @@ async def test_dashboard_prioritizes_main_upstream_and_opens_reconciliation(stab
         assert git(fixture.remote, stable_ui.env, "rev-parse", "deploy4") == screen.preview.local.sha
         await pilot.press("escape")
         assert app.view.incoming_main is None
+
+
+async def test_fetched_commits_keep_their_list_in_split_view(stable_ui: DemoRepo) -> None:
+    local_upstream(stable_ui, failed_remote=True)
+    app = GaitApp(stable_ui.main)
+    async with app.run_test(size=(100, 30)) as pilot:
+        await open_fetch(app, pilot)
+        await pilot.press("enter", "enter", "down")
+        history = current_screen(app)
+        assert isinstance(history, CommitList)
+        selection = history.saved.selection
+        fetched = [commit.sha for commit in history.commits]
+        await pilot.press("right", "f11")
+        dashboard = current_screen(app)
+        assert isinstance(dashboard, Dashboard)
+        assert dashboard.focus_level == 3
+        assert [commit.sha for commit in dashboard.commits] == fetched
+        assert dashboard.selected_commit and dashboard.selected_commit.sha == selection
+        await pilot.press("left", "enter")
+        history = current_screen(app)
+        assert isinstance(history, CommitList)
+        assert [commit.sha for commit in history.commits] == fetched
+        assert history.saved.selection == selection
 
 
 @pytest.mark.parametrize("diverged", [False, True])

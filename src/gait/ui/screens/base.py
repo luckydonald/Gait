@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, ClassVar, cast
 from textual.app import ComposeResult
 from textual.binding import Binding, BindingType
 from textual.containers import Vertical
-from textual.events import ScreenResume, ScreenSuspend
+from textual.events import Resize, ScreenResume, ScreenSuspend
 from textual.screen import ModalScreen, Screen
 
 from gait.core.state import ScreenState
@@ -16,12 +16,14 @@ if TYPE_CHECKING:
     from gait.ui.app import GaitApp
 
 BACK = Binding("escape", "back", "back", key_display="esc")
+SPLIT_VIEW = Binding("f11", "app.split_history", "split view", key_display="F11")
 HELP = Binding("question_mark", "app.help", "help", key_display="?")
 QUIT = Binding("q", "app.quit", "quit")
 
 
 class GaitScreen(Screen[None]):
     screen_id: ClassVar[str] = ""
+    narrow_history = False
     AUTO_FOCUS = ""
 
     @property
@@ -53,6 +55,12 @@ class GaitScreen(Screen[None]):
     def on_screen_resume(self, event: ScreenResume) -> None:
         if self.is_mounted:
             self.query_one(KeyFooter).visible = True
+            self.gait.call_later(self.gait.sync_history_layout)
+
+    def on_resize(self, event: Resize) -> None:
+        if self.gait.screen is self:
+            self.refresh_bindings()
+            self.gait.call_later(self.gait.sync_history_layout)
 
     def save(self) -> None:
         for listing in self.query(SelectList):

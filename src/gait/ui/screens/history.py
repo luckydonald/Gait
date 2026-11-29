@@ -11,13 +11,16 @@ from textual.containers import VerticalScroll
 from textual.widgets import Input, Static
 
 from gait.core.conflicts.review import Review
-from gait.core.git.details import CommitDetails, commit_details, commit_patch
+from gait.core.git.details import CommitDetails, commit_patch
 from gait.core.git.repo import Commit, Repository
+from gait.core.git.runner import CommandError
 from gait.core.state import ScreenState
-from gait.ui.screens.base import BACK, GaitScreen, ListScreen
+from gait.ui.screens.base import BACK, SPLIT_VIEW, GaitScreen, ListScreen
 from gait.ui.screens.browser import FileBrowser
+from gait.ui.screens.scrolling import ScrollScreen
 from gait.ui.theme import MAIN
-from gait.ui.widgets.commit_text import column, commit_label, detail_heading
+from gait.ui.widgets.chrome import BindingLabels
+from gait.ui.widgets.commit_text import commit_label, detail_body, detail_heading, patch_text
 from gait.ui.widgets.select_list import Row, SelectList
 
 
@@ -26,17 +29,23 @@ class CommitList(ListScreen):
     BINDINGS: ClassVar[list[BindingType]] = [
         Binding("enter", "open", "commit details", key_display="⏎"),
         Binding("slash", "filter", "filter", key_display="/"),
+        Binding("left", "back", show=False),
+        Binding("right", "open", show=False),
+        SPLIT_VIEW,
         BACK,
     ]
 
     def __init__(
-        self, ref: str, commits: list[Commit], selected: str | None = None, *, in_main: set[str] | None = None,
+        self, ref: str, commits: list[Commit], selected: str | None = None, *,
+        in_main: set[str] | None = None, checkout_key: str | None = None, unfiltered: bool = False,
     ) -> None:
         super().__init__()
         self.ref = ref
         self.commits = commits
         self.initial_selection = selected
         self.in_main = in_main or set()
+        self.checkout_key = checkout_key
+        self.unfiltered = unfiltered
 
     @property
     def saved(self) -> ScreenState:
@@ -46,15 +55,17 @@ class CommitList(ListScreen):
         heading = Text(" Commits on ")
         heading.append(self.ref.removeprefix("refs/heads/").removeprefix("refs/remotes/"), style=MAIN)
         yield Static(heading, classes="pane-heading")
-        field = Input(value=self.saved.filter, placeholder="Filter commits", id="commit-filter")
-        field.display = bool(self.saved.filter)
+        field = Input(
+            value="" if self.unfiltered else self.saved.filter, placeholder="Filter commits", id="commit-filter"
+        )
+        field.display = bool(field.value)
         yield field
         yield SelectList(self.saved, id="commit-rows")
 
     def on_mount(self) -> None:
         if self.initial_selection:
             self.saved.selection = self.initial_selection
-        self.apply_filter(self.saved.filter)
+        self.apply_filter(self.query_one(Input).value)
 
     def apply_filter(self, query: str) -> None:
         self.saved.filter = query
@@ -90,15 +101,17 @@ class CommitList(ListScreen):
             self.reason("No commit matches the current filter.")
             return
         chosen = next(commit for commit in self.commits if commit.sha == self.listing.selected.key)
-        details = await commit_details(self.gait.view.repo, chosen)
-        self.gait.push_screen(CommitReview(details))
+        await self.gait.show_commit_details(chosen)
 
 
-class CommitReview(GaitScreen):
+class CommitReview(ScrollScreen):
     screen_id = "S01a-detail"
     BINDINGS: ClassVar[list[BindingType]] = [
         Binding("enter", "files", "changed files", key_display="⏎"),
         Binding("d", "diff", "whole diff"),
+        Binding("left", "back", show=False),
+        Binding("right", "files", show=False),
+        SPLIT_VIEW,
         BACK,
     ]
 
@@ -106,22 +119,23 @@ class CommitReview(GaitScreen):
         super().__init__()
         self.details = details
 
+    def on_mount(self) -> None:
+        # Runs before `ScrollScreen.on_mount`: a saved scroll position belongs to one commit.
+        if self.saved.selection != self.details.commit.sha:
+            self.saved.selection, self.saved.scroll = self.details.commit.sha, 0
+
     def contents(self) -> ComposeResult:
         heading, metadata = detail_heading(self.details)
         yield Static(heading)
         yield Static(metadata)
-        with VerticalScroll(classes="history-content"):
-            text = Text()
-            if self.details.body:
-                text.append(f"\n   {self.details.body}\n")
-            for file in self.details.files:
-                text.append("\n   ")
-                text.append_text(column(file.path.as_posix(), 32))
-                text.append(file.summary)
-            yield Static(text)
+        with VerticalScroll(id="viewport", classes="history-content", can_focus=False):
+            yield Static(detail_body(self.details))
+
+    def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
+        return action != "scroll_edge"
 
     def action_files(self) -> None:
-        self.gait.push_screen(CommitFiles(self.gait.view.repo, self.details))
+        self.gait.push_history(CommitFiles(self.gait.view.repo, self.details))
 
     async def action_diff(self) -> None:
         await self.gait.show_patch(self.details)
@@ -129,12 +143,17 @@ class CommitReview(GaitScreen):
 
 class CommitFiles(FileBrowser):
     screen_id = "S08-commit"
+    BINDINGS: ClassVar[list[BindingType]] = [
+        Binding("left", "back", show=False),
+        Binding("right", "open", show=False),
+        SPLIT_VIEW,
+    ]
 
     def __init__(self, repo: Repository, details: CommitDetails) -> None:
         super().__init__(Review(repo, details.commit.sha, details.files, details=details))
 
 
-class PatchView(GaitScreen):
+class PatchView(BindingLabels, GaitScreen):
     screen_id = "S07"
     BINDINGS: ClassVar[list[BindingType]] = [
         Binding("up", "scroll_lines(-3)", "scroll", key_display="↑↓/PgUp/PgDn"),
@@ -146,15 +165,16 @@ class PatchView(GaitScreen):
         Binding("home", "edge(False)", show=False),
         Binding("end", "edge(True)", show=False),
         Binding("h", "syntax", "syntax"),
+        SPLIT_VIEW,
         BACK,
     ]
 
-    def __init__(self, details: CommitDetails, patch: str, path: Path | None) -> None:
+    def __init__(self, details: CommitDetails, patch: str, path: Path | None, *, syntax: bool = True) -> None:
         super().__init__()
         self.details = details
         self.patch = patch
         self.file_path: Path | None = path
-        self.syntax = True
+        self.syntax = syntax
 
     @property
     def viewport(self) -> VerticalScroll:
@@ -175,9 +195,10 @@ class PatchView(GaitScreen):
         super().save()
 
     def render_patch(self) -> Syntax | Text:
-        if self.syntax:
-            return Syntax(self.patch, "diff", theme="ansi_dark", background_color="default")
-        return Text(self.patch, no_wrap=True)
+        return patch_text(self.patch, syntax=self.syntax)
+
+    def binding_label(self, action: str, default: str) -> str:
+        return "" if self.gait.single_pane and action.startswith("file(") else default
 
     def action_scroll_lines(self, lines: int) -> None:
         self.viewport.scroll_relative(y=lines, animate=False, immediate=True)
@@ -195,11 +216,20 @@ class PatchView(GaitScreen):
         self.query_one("#patch-content", Static).update(self.render_patch())
 
     async def action_file(self, direction: int) -> None:
+        if self.gait.single_pane:
+            if direction < 0:
+                self.action_back()
+            return
         paths = [file.path for file in self.details.files]
         if not paths:
             return
         start = paths.index(self.file_path) if self.file_path in paths else (-1 if direction > 0 else 0)
-        self.file_path = paths[(start + direction) % len(paths)]
-        self.patch = await commit_patch(self.gait.view.repo, self.details.commit.sha, self.file_path)
+        path = paths[(start + direction) % len(paths)]
+        try:
+            patch = await commit_patch(self.gait.view.repo, self.details.commit.sha, path)
+        except (CommandError, OSError) as error:
+            self.reason(str(error))
+            return
+        self.file_path, self.patch = path, patch
         self.query_one("#patch-content", Static).update(self.render_patch())
         self.action_edge(False)

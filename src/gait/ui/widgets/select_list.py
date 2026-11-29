@@ -56,13 +56,13 @@ class SelectList(VerticalScroll, can_focus=False):
         self.query_one(Static).update(content)
 
     def row_text(self, row: Row) -> Text:
-        selected = row.key == self.saved.selection and self.active
+        selected = row.selectable and row.key == self.saved.selection
         line = Text(" • " if selected else "   ")
         start = len(line)
         line.append_text(row.label)
         end = len(line.plain.rstrip())
         if selected and end > start:
-            line.stylize_before("on #005f87", start, end)
+            line.stylize_before("on #005f87" if self.active else "on #444444", start, end)
         return line
 
     def on_mount(self) -> None:

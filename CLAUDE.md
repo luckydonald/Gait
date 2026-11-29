@@ -12,6 +12,14 @@ For an intentional UI change, update the affected snapshots with `--snapshot-upd
 
 The local checkout of `luckydonald/base` is at `~/Documents/programming/Python/base`.
 
+## Main screen navigation
+
+`src/gait/ui/screens/dashboard.py` holds the current drill-down level and loads previews for the visible panes.
+The window shows the focused pane and its preview, or the parent pane next to the focused pane at the end of the chain.
+`src/gait/ui/widgets/drill_panes.py` renders the details, changed files, and diff panes.
+`src/gait/ui/app.py` restores selections when switching layouts and uses the terminal width to decide when to open the full-screen chain.
+The drill-down level stays in memory. Each launch starts on the worktrees pane.
+
 ## Cleanup and continuation
 
 - `src/gait/core/cleanup.py` owns the cleanup order and rechecks the refs and worktree before each action. Both the terminal UI and shell command use it.

@@ -150,7 +150,7 @@ class FetchChanges(ListScreen):
         if selected is None or not selected.commits:
             self.reason("This ref change brought in no commits.")
         else:
-            self.gait.push_screen(CommitList(selected.ref, list(selected.commits)))
+            self.gait.push_history(CommitList(selected.ref, list(selected.commits)))
 
 
 class FetchOutput(ModalScreen[None]):

@@ -59,7 +59,7 @@ async def test_dashboard_history_and_restore(stable_ui: DemoRepo) -> None:
         assert "+    return 'Cast your vote'" in app.screen.patch
         await pilot.press("escape", "escape", "escape", "escape")
         assert app.screen is dashboard
-        assert dashboard.saved.pane == "right"
+        assert dashboard.focus_level == 2
         await pilot.press("w", "down")
         worktrees = current_screen(app)
         assert isinstance(worktrees, Worktrees)
@@ -69,8 +69,8 @@ async def test_dashboard_history_and_restore(stable_ui: DemoRepo) -> None:
     async with restarted.run_test(size=(100, 30)) as pilot:
         await pilot.pause()
         assert isinstance(restarted.screen, Dashboard)
-        assert restarted.screen.saved.pane == "right"
-        assert restarted.screen.listing.saved.selection == commit.key
+        assert restarted.screen.focus_level == 1
+        assert restarted.screen.commit_list.saved.selection == commit.key
         await pilot.press("w")
         assert isinstance(restarted.screen, Worktrees)
         assert restarted.screen.chosen and restarted.screen.chosen.name == "feature/polls"

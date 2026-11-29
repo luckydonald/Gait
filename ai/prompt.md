@@ -1650,3 +1650,38 @@ There were no failures to reproduce against `HEAD` and no deviations from Phase 
 > - [Answer (`3002` chars, `2.94 KB`)](output/agents/025.b5ssq1ik7/result.md)
 > - [Raw log (`3814` chars, `3.74 KB`)](/private/tmp/claude-501/-Users-user-Documents-programming-Python-Gait/e7032fd3-3877-42fe-9c7d-1617373fff39/tasks/b5ssq1ik7.output)
 
+❯ <paseo-system version="1" kind="agent-notification" source-agent-id="0ec9348a-6319-4a34-a354-0ba40efc1f4b" message-id="ded669fc-a5e6-432f-b5c9-7edd9ba815d1" source-server-id="srv_7-lEIHx6hO-F" source-agent-title="Gait: drill-down split panes" event="finished">
+Agent 0ec9348a-6319-4a34-a354-0ba40efc1f4b (Gait: drill-down split panes) finished.
+
+Server: srv_7-lEIHx6hO-F
+
+&lt;agent-response&gt;
+---
+
+Phase 1 is complete and uncommitted on `mane`. The dashboard now drills from worktrees to file diffs across five levels. F11 preserves the selected checkout, commit, and file when switching views. Below 40 columns, Gait uses the full-screen chain.
+
+**Changed files**
+
+- Core and UI — `core/file_tree.py`, `core/state.py`, `ui/app.py`, `ui/gait.tcss`, `ui/dialogs/help.py`, `ui/screens/{base,dashboard,fetch,history,recent,repository_view,worktrees}.py`, and `ui/widgets/{commit_text,drill_panes,select_list}.py`.
+- Tests — `test_drilldown_ui.py`, `test_file_tree.py`, `test_navigation.py`, and `test_fetch_pull_ui.py`. Reviewed all 17 updated snapshots and four new snapshots.
+- Docs — `README.md`, `CLAUDE.md`, and `CHANGELOG.md`.
+
+**Verification**
+
+- `uv run pytest` passed with **263 tests and 89 snapshots**. The live Paseo test skipped because `paseo status` returned `EPERM` in the sandbox, as it did in Phase 0.
+- Targeted `uv run pytest --snapshot-update` runs passed. I stopped an earlier full run to correct the details-pane coloring before updating its snapshot and rerunning the suite.
+- `uv run pyright` and `git diff --check` passed.
+- Reviewed all 15 Pilot renders across 39×21, 51×21, and 100×30. A real PTY run verified F11 and both arrow keys.
+
+No Phase 1 deviations. The prompt hook added `712df0a`, touching only [`ai/prompt.md`](./prompt.md). Paseo’s automatic review declined the optional test-file attachment over source-code exposure. The [test file](/Users/user/Documents/programming/Python/Gait/tests/test_drilldown_ui.py) is available locally.
+&lt;/agent-response&gt;
+</paseo-system>
+
+❯ Task Notification:
+> - Task `b519m6ref` <kbd>completed</kbd>
+> - Tool `toolu_01QvKs84au4BSueCJxwTwns4`
+> - > Background command "Wait for the Codex agent to finish Phase 2" completed (exit code 0)
+> - [Query (`87` chars, `87 B`)](output/agents/026.b519m6ref/prompt.md)
+> - [Answer (`3002` chars, `2.95 KB`)](output/agents/026.b519m6ref/result.md)
+> - [Raw log (`3370` chars, `3.31 KB`)](/private/tmp/claude-501/-Users-user-Documents-programming-Python-Gait/e7032fd3-3877-42fe-9c7d-1617373fff39/tasks/b519m6ref.output)
+

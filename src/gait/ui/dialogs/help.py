@@ -27,6 +27,8 @@ class HelpDialog(ModalScreen[None]):
         with frame:
             yield Static(
                 "global       ?  help     esc  back     q  quit\n"
+                "main screen  ←→ / tab / ⇧tab  navigate panes\n"
+                "             ⏎  open    F11  toggle single pane / split view\n"
                 "lists        ↑↓  3 lines   PgUp/PgDn page   End follow\n"
                 "             ␣  select    /  filter    tab  mode\n"
                 "diff viewer  ↑↓ / F7 / ⇧F7   next / previous hunk\n"
