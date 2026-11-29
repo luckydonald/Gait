@@ -428,3 +428,5 @@ Read [@`ai/prompt.md`](./prompt.md) and all files mentioned there; all the `ai/p
 
 ❯ And [@`ai/initial.md`](./initial.md) of cause.
 
+❯ The plan will then once more be executed by codex.
+
