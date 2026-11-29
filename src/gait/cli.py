@@ -9,7 +9,7 @@ from pathlib import Path
 from rich.text import Text
 
 from gait.core.abort import abort_operation
-from gait.core.continuation import NoOperation, continue_operation, read_status
+from gait.core.continuation import NoOperation, continue_operation, pending_sha, prepare_handoff, read_status
 from gait.core.git.repo import Repository
 from gait.output.cleanup_text import cleanup_command
 from gait.output.continue_text import console_output, continuation_report, no_terminal, status_report
@@ -33,6 +33,8 @@ async def command(action: str, path: Path, color: str) -> int:
             console_output(status_report(state, paths), color)
             return 0
         result = await continue_operation(repo)
+        if result.after.phase == "conflict" and result.after.draft_step != pending_sha(result.after):
+            await prepare_handoff(repo)
         console_output(continuation_report(result), color)
         return int(bool(result.unresolved))
     except NoOperation as error:

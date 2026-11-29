@@ -18,7 +18,7 @@ from gait.core.state import StateStore
 from gait.output.continue_text import continuation_report, handoff, no_terminal
 from gait.ui.app import GaitApp
 from gait.ui.dialogs.resume import ResumeDialog
-from tests.fixtures.demo_repo import DemoRepo
+from tests.fixtures.demo_repo import DemoRepo, commit
 from tests.test_conflict_core import start_conflict
 from tests.test_conflict_ui import wait_for_overview
 from tests.test_navigation import current_screen
@@ -74,6 +74,47 @@ async def test_plain_continue_and_metadata_use_saved_checkpoint(isolated_demo: D
     commits = await repo.log("deploy4", 3)
     assert commits[1].subject == "Resolved using console" and commits[1].author == "Shell Editor"
     assert "completed" in run_gait(repo.root, "status").stdout
+
+
+async def test_cli_refreshes_draft_only_for_a_new_conflict(isolated_demo: DemoRepo) -> None:
+    demo = isolated_demo
+    commit(demo.main, demo.env, "Document polls on destination", {"polls.md": "# Destination polls\n"})
+    await start_conflict(demo)
+    repo = await Repository.open(demo.main)
+    first, _ = await prepare_handoff(repo, now=NOW)
+    store = StateStore(repo)
+    draft = store.message_path
+    edited = draft.read_text(encoding="utf-8").replace("Update poll text", "Edited first draft")
+    draft.write_text(edited, encoding="utf-8")
+    polls = demo.feature / "bot/polls.py"
+    polls.write_text(polls.read_text(encoding="utf-8") + "# partial resolution\n", encoding="utf-8")
+
+    blocked = run_gait(repo.root, "continue")
+    assert blocked.returncode == 1 and "still unresolved" in blocked.stdout
+    same = store.load_operation()
+    assert same is not None and same.draft_step == first.draft_step
+    assert same.pause_files == first.pause_files
+    assert draft.read_text(encoding="utf-8") == edited
+
+    resolve_files(demo.feature)
+    next_stop = run_gait(repo.root, "continue")
+    assert next_stop.returncode == 1 and "polls.md:" in next_stop.stdout
+    second = store.load_operation()
+    assert second is not None and second.draft_step == demo.branch_tip
+    new_draft = draft.read_text(encoding="utf-8")
+    assert f"Pending commit {demo.branch_tip}" in new_draft
+    assert "Document polls" in new_draft
+    draft.write_text(
+        new_draft.replace("Document polls", "Resolved documentation").replace(
+            "| Author Name | `Gait Fixture` |", "| Author Name | `Second Editor` |",
+        ),
+        encoding="utf-8",
+    )
+    (demo.feature / "polls.md").write_text("# Resolved polls\n", encoding="utf-8")
+    done = run_gait(repo.root, "continue")
+    assert done.returncode == 0, done.stderr
+    final = (await repo.log("deploy4", 1))[0]
+    assert final.subject == "Resolved documentation" and final.author == "Second Editor"
 
 
 async def test_saved_resume_prompt_returns_to_resolver(stable_ui: DemoRepo) -> None:
