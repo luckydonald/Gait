@@ -35,6 +35,13 @@ Answers to the planning questions:
 - Breakpoint: below 40 columns.
 - F11: "F11 only, you can still usually use Enter/Esc to go into detail or back to the splits."
 
+Changes requested on the first plan version:
+
+> - Use `←→) navigate panes` and `F11) single pane view`.
+> - _The files list keeps a • marker without the blue background while level 5 is focused, so the shown file stays recognizable. Text panes mark focus on their heading._: Ah yes, clearly communicate pane focus by changing the highlight color of an inactive pane (gray), and have the current blue selection on the focused pane only.
+> - the focused pane is usually rendered as the left one, unless we can't drill down further.
+> - the too-small-phone mode would pretty much be the pre-existing "full screen" variants.
+
 There is no CalDAV todo, so no todo sync, status change or tick.
 All paths are in `/Users/user/Documents/programming/Python/Gait` (branch `mane`).
 
@@ -71,18 +78,26 @@ This avoids an import cycle between the dashboard and the history screens.
 | 4 | Changed files | indented tree |
 | 5 | File diff | patch of the selected file; scrolls |
 
-Two panes are visible: `left = min(focus, 4)` and `left + 1`.
-The focused pane is the left one, except at level 5, where it is the right one.
+Two panes are visible.
+The focused pane is the left one, and the right pane previews its selection and follows `↑↓`.
+When it cannot drill down further, the focused pane is the right one, next to its parent.
+That is level 5, and level 3 of a commit without changed files.
+Level 1 always stays left, so moving through the worktrees never shifts the layout.
 
 ```text
 [1*|2 ] → [2*|3 ] → [3*|4 ] → [4*|5 ] → [4 |5*]
+commit without files:     [2*|3 ] → [2 |3*]
 ```
 
-The right pane previews the selection of the left pane and follows `↑↓`.
+### Focus colors
+
+- Only the focused pane uses the blue highlight.
+- The selected row of an inactive pane keeps its `•` marker on a gray background, in the parent as well as in the preview. This is a change in `SelectList.row_text`.
+- The text panes (levels 3 and 5) have no selected row, so their heading is blue when focused and gray otherwise.
 
 ### Keys in the split view
 
-- `→`: one level deeper. At level 5 it does nothing. If the next level has nothing to show (no commits, no changed files), stay and show the reason banner.
+- `→`: one level deeper. At the deepest reachable level it does nothing. At level 1 or 2 with nothing deeper to show, stay and show the reason banner.
 - `←` and `esc`: one level back. At level 1 they do nothing (until phase 2).
 - `tab` / `shift+tab` stay as aliases of `→` / `←`.
 - `↑↓`, `PgUp/PgDn`, `Home/End`: move the selection in lists (levels 1, 2, 4), scroll in text panes (levels 3 and 5, three lines per `↑↓`, as in `ScrollScreen`).
@@ -94,7 +109,13 @@ The right pane previews the selection of the left pane and follows `↑↓`.
   - 5: `PatchView` of the file.
 - `F11` opens the full screen too. At level 1 it opens `Worktrees` (S02) with the same row selected, if that row is listed there.
 - The checkout actions (`r m b l w f F p`) show and work on levels 1 and 2 only. `c` and `A` work on every level. Level 3 adds `d` (whole diff), level 5 adds `h` (syntax).
-- Footer: `←→) navigate` replaces `←→/tab) switch pane`, and `F11) full screen` is new.
+- Footer: `←→) navigate panes` replaces `←→/tab) switch pane`, and `F11) single pane view` is new.
+
+### The full screens
+
+- `→` does the same as `⏎` and `←` the same as `esc` in `CommitList`, `CommitReview` and `CommitFiles`. These aliases stay out of the footer.
+- `PatchView` keeps `←→` for the previous and next file on wide terminals.
+- `CommitReview` gets `↑↓` and paging to scroll, as the split level 3 has.
 
 ### F11 in the full screens
 
@@ -107,8 +128,14 @@ The right pane previews the selection of the left pane and follows `↑↓`.
 
 ### Narrow terminals
 
-- Below 40 columns (one constant, `SINGLE_PANE_BELOW`) only the focused pane shows, at full width. The keys stay the same.
-- The layout follows resizes.
+Below 40 columns (one constant, `SINGLE_PANE_BELOW`) there are no split panes, the existing full screens are used.
+
+- The dashboard shows only the worktrees list, at full width.
+- `→` opens `CommitList`, and the chain continues in the full screens. `⏎` does what it does on a wide terminal.
+- In `PatchView`, `←` goes back and `→` does nothing, so walking back with `←` works from every depth.
+- `F11` is hidden, since there is no split view to toggle to.
+- Shrinking the terminal in the split view at level 2 or deeper opens the full screens up to that level, so `esc` walks back one level at a time.
+- Widening it again turns a full screen opened while narrow back into the split view at the same position. Full screens opened on a wide terminal stay.
 
 ### Implementation notes
 
@@ -117,7 +144,6 @@ The right pane previews the selection of the left pane and follows `↑↓`.
 - Load only the visible panes, await the loads in the key handlers like `refresh_commits` does today, and skip reloading an unchanged commit or file.
 - Git errors show in the reason banner.
 - `Dashboard` holds the focus level. It is not saved: every start is at level 1. Remove `ScreenState.pane`.
-- The files list keeps a `•` marker without the blue background while level 5 is focused, so the shown file stays recognisable. Text panes mark focus on their heading.
 - A new files state `S01-files` resets when the commit changes.
 - After returning from another screen, reload the visible panes and lower the level if it has become empty.
 - Update `HelpDialog` with the main screen keys.
@@ -172,7 +198,7 @@ The right pane previews the selection of the left pane and follows `↑↓`.
 ## Tests
 
 - `tests/test_file_tree.py`: the tree rows.
-- New `tests/test_drilldown_ui.py`: the window at every level, `→`/`←`/`esc`, previews following the selection, `⏎` at every level, `F11` both ways (including a chain from `RecentCommits` and from `Worktrees`), 39 and 51 columns with a resize across the breakpoint, empty next level, restart at level 1.
+- New `tests/test_drilldown_ui.py`: the window at every level, `→`/`←`/`esc`, previews following the selection, focus colors, `⏎` at every level, `F11` both ways (including a chain from `RecentCommits` and from `Worktrees`), the full screen chain at 39 columns, resizing across the breakpoint in both directions, a commit without files, restart at level 1.
 - Repositories: history file, listing sources, preview, switching there and back, `open path…`, failure cases.
 - Action menu: every number and letter, dimmed entries, remote row, compact footer, small window.
 - Remotes: counts, untracked branches, no remotes, `⏎`, `F11` from its commit list.

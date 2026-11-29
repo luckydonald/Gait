@@ -14,9 +14,9 @@ from textual.widgets import Static
 from gait.core.conflicts.review import Review
 from gait.core.conflicts.session import ConflictSession
 from gait.ui.screens.base import BACK
-from gait.ui.screens.history import detail_heading
 from gait.ui.screens.scrolling import ScrollScreen
 from gait.ui.theme import DANGER, PASEO
+from gait.ui.widgets.commit_text import detail_heading
 
 
 class OriginalDiff(ScrollScreen):

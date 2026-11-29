@@ -1,6 +1,5 @@
 """S01a commit list, detail and read-only file browser."""
 
-from datetime import datetime
 from pathlib import Path
 from typing import ClassVar
 
@@ -17,8 +16,8 @@ from gait.core.git.repo import Commit, Repository
 from gait.core.state import ScreenState
 from gait.ui.screens.base import BACK, GaitScreen, ListScreen
 from gait.ui.screens.browser import FileBrowser
-from gait.ui.screens.dashboard import column, commit_label
-from gait.ui.theme import MAIN, SHA
+from gait.ui.theme import MAIN
+from gait.ui.widgets.commit_text import column, commit_label, detail_heading
 from gait.ui.widgets.select_list import Row, SelectList
 
 
@@ -93,16 +92,6 @@ class CommitList(ListScreen):
         chosen = next(commit for commit in self.commits if commit.sha == self.listing.selected.key)
         details = await commit_details(self.gait.view.repo, chosen)
         self.gait.push_screen(CommitReview(details))
-
-
-def detail_heading(details: CommitDetails) -> tuple[Text, Text]:
-    commit = details.commit
-    heading = Text(f" {commit.sha[:8]}  ", style=SHA)
-    heading.append(commit.subject, style="bold white")
-    when = datetime.fromisoformat(commit.authored_at).strftime("%Y-%m-%d %H:%M %z")
-    parents = ", ".join(parent[:7] for parent in commit.parents)
-    metadata = Text(f" {commit.author} · {when}" + (f" · parent {parents}" if parents else ""), style="dim")
-    return heading, metadata
 
 
 class CommitReview(GaitScreen):

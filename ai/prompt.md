@@ -1594,3 +1594,59 @@ Bonus commit: rename all `↑↓) move` to `↑↓) navigate`, analog for any `�
 > </details>
 >
 
+❯ Changes:
+- Use `←→) navigate panes` and `F11) single pane view`.
+- _The files list keeps a • marker without the blue background while level 5 is focused, so the shown file stays recognizable. Text panes mark focus on their heading._: Ah yes, clearly communicate pane focus by changing the highlight color of an inactive pane (gray), and have the current blue selection on the focused pane only.
+- the focused pane is usually rendered as the left one, unless we can't drill down further.
+- the too-small-phone mode would pretty much be the pre-existing "full screen" variants.
+
+❯ Plan accepted, auto mode.
+
+❯ <paseo-system version="1" kind="agent-notification" source-agent-id="0ec9348a-6319-4a34-a354-0ba40efc1f4b" message-id="667d6296-13bc-4fec-90bb-83aa5c5f5556" source-server-id="srv_7-lEIHx6hO-F" source-agent-title="Gait: drill-down split panes" event="finished">
+Agent 0ec9348a-6319-4a34-a354-0ba40efc1f4b (Gait: drill-down split panes) finished.
+
+Server: srv_7-lEIHx6hO-F
+</paseo-system>
+
+❯ Task Notification:
+> - Task `bpc9w4bb0` <kbd>completed</kbd>
+> - Tool `toolu_01VyciFhGuEu6FqagRhmNQg8`
+> - > Background command "Wait for the Codex agent to finish" completed (exit code 0)
+> - [Query (`79` chars, `79 B`)](output/agents/023.bpc9w4bb0/prompt.md)
+> - [Answer (`2784` chars, `2.72 KB`)](output/agents/023.bpc9w4bb0/result.md)
+> - [Raw log (`2784` chars, `2.72 KB`)](/private/tmp/claude-501/-Users-user-Documents-programming-Python-Gait/e7032fd3-3877-42fe-9c7d-1617373fff39/tasks/bpc9w4bb0.output)
+
+❯ Task Notification:
+> - Task `b5ldedvuf` <kbd>completed</kbd>
+> - Tool `toolu_01XE6J8Q5aa6VLkWUzFMwgaH`
+> - > Background command "Wait for the Codex agent to finish Phase 1" completed (exit code 0)
+> - [Query (`87` chars, `87 B`)](output/agents/024.b5ldedvuf/prompt.md)
+> - [Answer (`3002` chars, `2.94 KB`)](output/agents/024.b5ldedvuf/result.md)
+> - [Raw log (`6238` chars, `6.1 KB`)](/private/tmp/claude-501/-Users-user-Documents-programming-Python-Gait/e7032fd3-3877-42fe-9c7d-1617373fff39/tasks/b5ldedvuf.output)
+
+❯ <paseo-system version="1" kind="agent-notification" source-agent-id="0ec9348a-6319-4a34-a354-0ba40efc1f4b" message-id="d8f459be-dd9f-43ac-87a4-03aff51837be" source-server-id="srv_7-lEIHx6hO-F" source-agent-title="Gait: drill-down split panes" event="finished">
+Agent 0ec9348a-6319-4a34-a354-0ba40efc1f4b (Gait: drill-down split panes) finished.
+
+Server: srv_7-lEIHx6hO-F
+
+&lt;agent-response&gt;
+---
+
+Phase 0 is complete. I moved `column`, `commit_label`, and `detail_heading` byte for byte into [commit_text.py](/Users/user/Documents/programming/Python/Gait/src/gait/ui/widgets/commit_text.py) and updated imports in `browser.py`, `conflict.py`, `dashboard.py`, `history.py`, `original.py`, `recent.py`, and `worktrees.py`. The changes are uncommitted on `mane`.
+
+- `uv run pytest` passed with 232 tests and all 85 existing snapshots. The live Paseo test was skipped because `paseo status` returned `EPERM` in the sandbox.
+- `uv run pyright` passed with zero errors and warnings.
+- `git diff --check` passed, and a byte comparison against `HEAD` confirmed all three definitions were identical.
+
+There were no failures to reproduce against `HEAD` and no deviations from Phase 0. Tests, docs, and snapshot files were untouched. Later phases and their manual UI checks were left pending.
+&lt;/agent-response&gt;
+</paseo-system>
+
+❯ Task Notification:
+> - Task `b5ssq1ik7` <kbd>completed</kbd>
+> - Tool `toolu_01K4RNNpGg35NmmPzxcFZ62T`
+> - > Background command "Wait for the Codex agent to finish Phase 1" completed (exit code 0)
+> - [Query (`87` chars, `87 B`)](output/agents/025.b5ssq1ik7/prompt.md)
+> - [Answer (`3002` chars, `2.94 KB`)](output/agents/025.b5ssq1ik7/result.md)
+> - [Raw log (`3814` chars, `3.74 KB`)](/private/tmp/claude-501/-Users-user-Documents-programming-Python-Gait/e7032fd3-3877-42fe-9c7d-1617373fff39/tasks/b5ssq1ik7.output)
+

@@ -17,10 +17,10 @@ from gait.core.git.details import FileChange
 from gait.core.git.repo import Repository
 from gait.core.shorten import shortest_path
 from gait.ui.screens.base import BACK, ListScreen
-from gait.ui.screens.dashboard import column
 from gait.ui.screens.source import SourceView
 from gait.ui.theme import DANGER, MAIN, PASEO
 from gait.ui.widgets.chrome import BindingLabels
+from gait.ui.widgets.commit_text import column
 from gait.ui.widgets.select_list import Row, SelectList
 
 type BrowserMode = Literal["conflicts", "diff", "staged", "unstaged", "main checkout", "worktree"]

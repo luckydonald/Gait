@@ -11,26 +11,13 @@ from textual.widgets import Static
 
 from gait.core.git.repo import Commit
 from gait.core.git.runner import CommandError
-from gait.core.shorten import cell_width, shorten_branch, shortest_path, take_cells
+from gait.core.shorten import shorten_branch, shortest_path
 from gait.ui.screens.base import ListScreen
 from gait.ui.screens.repository_view import CheckoutRow
 from gait.ui.theme import BRANCH, DANGER, MAIN, SHA, ahead_behind_text
 from gait.ui.widgets.chrome import BindingLabels
+from gait.ui.widgets.commit_text import column, commit_label
 from gait.ui.widgets.select_list import Row, SelectList
-
-
-def column(text: str | Text, width: int, style: str = "") -> Text:
-    if isinstance(text, str):
-        clipped = text if cell_width(text) <= width else take_cells(text, width - 1) + "…"
-        return Text().append(clipped + " " * (width - cell_width(clipped)), style=style)
-    result = Text(style=style)
-    if cell_width(text.plain) > width:
-        clipped = take_cells(text.plain, width - 1)
-        result.append_text(text[:len(clipped)]).append("…")
-    else:
-        result.append_text(text)
-    result.pad_right(max(0, width - cell_width(result.plain)))
-    return result
 
 
 def counts_text(row: CheckoutRow, main: str) -> str | Text:
@@ -41,18 +28,6 @@ def counts_text(row: CheckoutRow, main: str) -> str | Text:
     if row.branch and row.branch.remote:
         return "remote"
     return "–"
-
-
-def commit_label(commit: Commit, *, full: bool = False, dim: bool = False) -> Text:
-    line = Text().append(commit.short, style=SHA)
-    line.append(f"  {commit.date[5:]}")
-    if full:
-        line.append(f" {commit.authored_at[11:16]}  ")
-        line.append_text(column(commit.author, 14))
-    line.append(f"  {commit.subject}")
-    if dim:
-        line.stylize_before("dim")
-    return line
 
 
 class Dashboard(BindingLabels, ListScreen):

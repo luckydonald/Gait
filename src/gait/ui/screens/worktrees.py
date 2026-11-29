@@ -10,9 +10,10 @@ from textual.widgets import Static
 
 from gait.core.shorten import shortest_path
 from gait.ui.screens.base import BACK, ListScreen
-from gait.ui.screens.dashboard import column, counts_text
+from gait.ui.screens.dashboard import counts_text
 from gait.ui.screens.repository_view import CheckoutRow
 from gait.ui.theme import BRANCH, DANGER, MAIN, OPERATION, SHA
+from gait.ui.widgets.commit_text import column
 from gait.ui.widgets.fitted_pane import FittedPane
 from gait.ui.widgets.select_list import Row, SelectList
 

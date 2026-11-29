@@ -13,9 +13,9 @@ from gait.core.rewrite import pushed_commits
 from gait.core.state import ScreenState
 from gait.ui.dialogs.picker import PickerDialog
 from gait.ui.screens.base import BACK, ListScreen
-from gait.ui.screens.dashboard import commit_label
 from gait.ui.screens.history import CommitReview
 from gait.ui.theme import BRANCH, MAIN
+from gait.ui.widgets.commit_text import commit_label
 from gait.ui.widgets.select_list import Row, SelectList
 
 

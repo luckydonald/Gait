@@ -12,10 +12,10 @@ from textual.widgets import Static
 from gait.core.conflicts.review import Review
 from gait.core.conflicts.session import ConflictFile, ConflictSession
 from gait.ui.screens.base import BACK
-from gait.ui.screens.dashboard import column
 from gait.ui.screens.scrolling import ScrollScreen
 from gait.ui.theme import BRANCH, DANGER, MAIN, OPERATION, PASEO, SHA
 from gait.ui.widgets.chrome import BindingLabels
+from gait.ui.widgets.commit_text import column
 
 
 class ConflictOverview(BindingLabels, ScrollScreen):
