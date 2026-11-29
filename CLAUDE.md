@@ -6,6 +6,7 @@ Gait is a Python 3.14+ terminal UI and shell CLI for Git operations and conflict
 
 Run `uv run pytest` for the test suite, `uv run pyright` for strict type checking, and `uv run gait .` to try the UI.
 UI tests use Textual's Pilot with disposable Git repositories from `tests/fixtures/demo_repo.py`.
+`SelectList` rows can wrap, so scroll positions are measured in lines.
 For an intentional UI change, update the affected snapshots with `--snapshot-update` and review the resulting changes under `tests/__snapshots__/`.
 
 The local checkout of `luckydonald/base` is at `~/Documents/programming/Python/base`.

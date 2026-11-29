@@ -6,6 +6,7 @@ from rich.text import Text
 from textual import events
 from textual.app import ComposeResult
 from textual.containers import VerticalScroll
+from textual.visual import visualize
 from textual.widgets import Static
 
 from gait.core.state import ScreenState
@@ -51,19 +52,26 @@ class SelectList(VerticalScroll, can_focus=False):
         for index, row in enumerate(self.rows):
             if index:
                 content.append("\n")
-            selected = row.key == self.saved.selection and self.active
-            line = Text(" • " if selected else "   ")
-            start = len(line)
-            line.append_text(row.label)
-            end = len(line.plain.rstrip())
-            if selected and end > start:
-                line.stylize_before("on #005f87", start, end)
-            content.append_text(line)
+            content.append_text(self.row_text(row))
         self.query_one(Static).update(content)
+
+    def row_text(self, row: Row) -> Text:
+        selected = row.key == self.saved.selection and self.active
+        line = Text(" • " if selected else "   ")
+        start = len(line)
+        line.append_text(row.label)
+        end = len(line.plain.rstrip())
+        if selected and end > start:
+            line.stylize_before("on #005f87", start, end)
+        return line
 
     def on_mount(self) -> None:
         self.redraw()
         self.call_after_refresh(self.restore_scroll)
+        self.watch(self, "show_vertical_scrollbar", self.scrollbar_changed, init=False)
+
+    def scrollbar_changed(self) -> None:
+        self.call_after_refresh(self.reveal_selection)
 
     def restore_scroll(self) -> None:
         self.scroll_to(y=self.saved.scroll, animate=False, immediate=True)
@@ -73,17 +81,26 @@ class SelectList(VerticalScroll, can_focus=False):
         self.call_after_refresh(self.reveal_selection)
 
     def reveal_selection(self) -> None:
-        if self.selected is None:
-            return
+        selected = self.selected
         viewport = self.scrollable_content_region.height
-        if viewport <= 0:
+        if selected is None or viewport <= 0:
+            return
+        content = self.query_one(Static)
+        width = content.content_region.width
+        if width <= 0:
             return
         index = self.selected_index
+        rules = content.styles.get_rules()
+        first = sum(
+            visualize(content, self.row_text(row)).get_height(rules, width)
+            for row in self.rows[:index]
+        )
+        height = visualize(content, self.row_text(selected)).get_height(rules, width)
         top = self.scroll_offset.y
-        if index < top:
-            self.scroll_to(y=index, animate=False, immediate=True)
-        elif index >= top + viewport:
-            self.scroll_to(y=index - viewport + 1, animate=False, immediate=True)
+        if first < top or height > viewport:
+            self.scroll_to(y=first, animate=False, immediate=True)
+        elif first + height > top + viewport:
+            self.scroll_to(y=first + height - viewport, animate=False, immediate=True)
         self.record_scroll()
 
     def record_scroll(self) -> None:

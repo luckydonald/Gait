@@ -3,6 +3,7 @@
 import asyncio
 import subprocess
 import sys
+from html import unescape
 from pathlib import Path
 
 import pytest
@@ -71,6 +72,70 @@ async def test_setup_preview_stops_on_real_conflicts_and_aborts(stable_ui: DemoR
             while type(app.screen) is not Dashboard:
                 await pilot.pause(0.05)
     assert git(stable_ui.feature, stable_ui.env, "rev-parse", "HEAD") == stable_ui.branch_tip
+
+
+@pytest.fixture
+def long_branch_demo(stable_ui: DemoRepo) -> DemoRepo:
+    git(
+        stable_ui.feature, stable_ui.env, "branch", "-m",
+        "feature/the-very-long-branch-name-for-a-poll-reminder-with-timezones-and-retries",
+    )
+    return stable_ui
+
+
+async def wait_for_rendered_text(app: GaitApp, pilot: Pilot[None], *expected: str) -> None:
+    async with asyncio.timeout(3):
+        while True:
+            await pilot.pause(0.02)
+            screen = unescape(app.export_screenshot(simplify=True)).replace("\xa0", " ")
+            if all(text in screen for text in expected):
+                return
+
+
+@pytest.mark.parametrize("size", [(60, 20), (100, 12)])
+async def test_setup_keeps_selected_row_and_warning_visible(long_branch_demo: DemoRepo, size: tuple[int, int]) -> None:
+    app = GaitApp(long_branch_demo.main)
+    async with app.run_test(size=size) as pilot:
+        await pilot.press("r")
+        await pilot.pause()
+        setup = app.screen
+        assert isinstance(setup, OperationSetup)
+        assert setup.saved.selection == "start"
+        await wait_for_rendered_text(app, pilot, "➤ Start rebase")
+
+        await pilot.press("up", "up")
+        assert setup.saved.selection == "source"
+        await wait_for_rendered_text(app, pilot, "Branch to merge")
+        assert setup.listing.scroll_offset.y == 0
+
+        await pilot.press("down", "down")
+        assert setup.saved.selection == "start"
+        await wait_for_rendered_text(app, pilot, "➤ Start rebase")
+
+        source = setup.source
+        await setup.set_source(setup.destination)
+        assert setup.plan is None
+        await wait_for_rendered_text(app, pilot, "➤ Start rebase", "Choose different source")
+
+        await setup.set_source(source)
+        assert setup.plan is not None
+        await wait_for_rendered_text(app, pilot, "➤ Start rebase")
+
+
+async def test_setup_keeps_start_visible_after_resize(long_branch_demo: DemoRepo) -> None:
+    app = GaitApp(long_branch_demo.main)
+    async with app.run_test(size=(100, 30)) as pilot:
+        await pilot.press("r")
+        await pilot.pause()
+        setup = app.screen
+        assert isinstance(setup, OperationSetup)
+        await wait_for_rendered_text(app, pilot, "➤ Start rebase")
+        assert setup.listing.scroll_offset.y == 0
+
+        await pilot.resize_terminal(100, 12)
+        assert setup.saved.selection == "start"
+        await wait_for_rendered_text(app, pilot, "➤ Start rebase")
+        assert setup.listing.scroll_offset.y > 0
 
 
 async def test_restart_opens_paused_progress_and_can_leave_for_continue(stable_ui: DemoRepo) -> None:

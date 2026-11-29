@@ -1,12 +1,13 @@
 """S03 operation setup with branch pickers and a preview of the Git steps."""
 
+from collections.abc import Callable
 from typing import ClassVar, Literal
 
 from rich.text import Text
 from textual.app import ComposeResult
 from textual.binding import Binding, BindingType
 from textual.containers import Horizontal, Vertical
-from textual.events import ScreenResume
+from textual.events import Resize, ScreenResume
 from textual.widgets import Static
 
 from gait.core.git.repo import Branch
@@ -21,6 +22,15 @@ from gait.ui.widgets.chrome import BindingLabels
 from gait.ui.widgets.select_list import Row, SelectList
 
 type SetupKind = Literal["rebase", "merge"]
+
+
+class SetupControls(Vertical):
+    def __init__(self, fit_choices: Callable[[], None]) -> None:
+        super().__init__(id="setup-controls")
+        self.fit_choices = fit_choices
+
+    def on_resize(self, event: Resize) -> None:
+        self.call_after_refresh(self.fit_choices)
 
 
 class OperationSetup(BindingLabels, ListScreen):
@@ -48,7 +58,7 @@ class OperationSetup(BindingLabels, ListScreen):
 
     def contents(self) -> ComposeResult:
         with Horizontal(id="setup-panes"):
-            with Vertical(id="setup-controls"):
+            with SetupControls(self.fit_choices):
                 yield Static(id="setup-heading", classes="pane-heading")
                 yield SelectList(self.saved, id="setup-choices")
                 yield Static(id="setup-warning")
@@ -132,6 +142,15 @@ class OperationSetup(BindingLabels, ListScreen):
         self.query_one("#setup-warning", Static).update(warning)
         self.query_one("#setup-steps", Static).update(self.steps())
         self.refresh_bindings()
+        self.call_after_refresh(self.fit_choices)
+
+    def fit_choices(self) -> None:
+        if not self.is_current:
+            return
+        pane = self.query_one(SetupControls)
+        heading = self.query_one("#setup-heading", Static)
+        warning = self.query_one("#setup-warning", Static)
+        self.listing.styles.max_height = max(3, pane.content_region.height - heading.size.height - warning.size.height)
 
     def steps(self) -> Text:
         backup_sha = self.source.sha if self.kind == "rebase" else self.destination.sha

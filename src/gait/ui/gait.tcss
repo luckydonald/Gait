@@ -143,7 +143,6 @@ SelectList {
 
 #setup-choices {
     height: auto;
-    max-height: 12;
 }
 
 #progress-scroll {
