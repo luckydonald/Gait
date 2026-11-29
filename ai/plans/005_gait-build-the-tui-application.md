@@ -113,6 +113,11 @@ Each phase lists the screens it delivers; compare each with its HTML mock (same 
 
 ## Verification
 
+- **Test repos from scratch.** No test relies on an existing repo or checked-in git data. Fixtures in `tests/fixtures/` run `git init` in `tmp_path` (isolated `HOME`/`GIT_CONFIG_GLOBAL`, fixed author and dates for stable output), create the commits, branches and `git worktree add` checkouts each scenario needs, and remove the worktrees afterwards (`git worktree remove --force`, then the tmp dir).
+- **Paseo in tests.** Tests that need paseo are marked `@pytest.mark.paseo` and skipped when `shutil.which("paseo")` is `None` (or the daemon doesn't answer `paseo status`).
+  Otherwise a fixture registers the generated repo with `paseo project create <path>` and the worktrees with `paseo workspace create --background --path <worktree> --title gait-test-<uuid>-…`, recording every returned id.
+  Teardown always archives exactly those workspaces (`paseo workspace archive <id>`) and deletes the project (`paseo project delete <id>`), also when the test fails (finalizer, not end-of-test code).
+  A session-level sweep removes leftovers whose title starts with `gait-test-` from earlier aborted runs; it never touches anything else.
 - **Unit tests** for every `core/` module, especially `prompt_merge` (append-only, both sides append, whitespace fixes, real conflict), `conflicts` (parse, each resolution, smart both, undo), `shorten`, `commit_msg`/`rename_file` round trips, `sequencer` on fixture repos (clean rebase+ff, conflict stop → resolve → continue, pause, abort restores shas, merge, cherry-pick, cross-repo patch).
 - **Flow tests** with Textual's pilot replaying the HTML walkthroughs: S01 → S03 → S05a → S05 → S06 → S08 → S09 → S09a → S10 → next-file prompt → finish → S06 resolved → `n` → S26 → S25; S29 wrapping/Escape/Cancel default; S30 tab completion and `⇧⏎`.
 - **Snapshot tests** (`pytest-textual-snapshot`, 100×30) for each screen id that exists in the HTML; review the SVGs side by side with `ai/mocks/tui-mocks.html` and list visual deviations in the report.
