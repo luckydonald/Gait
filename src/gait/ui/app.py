@@ -32,6 +32,7 @@ from gait.core.pull import (
     PullPreview, PullStrategy, compare_upstream, fast_forward_pull, overwrite_upstream, prepare_pull, pull_operation,
     push_with_lease,
 )
+from gait.core.repositories import remember_repository, resolved_path
 from gait.core.sequencer import Sequencer
 from gait.core.editing.excerpt import Scratch
 from gait.core.editing.rename_file import parse_rename, render_rename
@@ -148,6 +149,7 @@ class GaitApp(App[None]):
         except (OSError, ValidationError) as error:
             startup_warning = f"Could not read Gait state: {error}"
         await self.refresh_repo(repo)
+        remember_repository(self.view.primary)
         screen = Dashboard()
         await self.push_screen(screen)
         if startup_warning:
@@ -162,6 +164,44 @@ class GaitApp(App[None]):
             await self.dashboard_action("resume", None, screen=screen)
         elif self.request_resolve:
             screen.reason("No operation is in progress.")
+
+    async def switch_repository(self, screen: Dashboard, value: str) -> None:
+        if self.screen is not screen or screen.focus_level != 0:
+            return
+        if "://" in value or value.startswith("git@"):
+            screen.reason("Enter a local Git repository path. URLs are unavailable here.")
+            return
+        path = resolved_path(Path(value))
+        if path is None or not path.is_dir():
+            screen.reason(f"No Git repository at {value}.")
+            return
+        try:
+            repo = await Repository.open(path)
+            if self.screen is not screen or screen.focus_level != 0:
+                return
+            if repo.common_dir == self.view.repo.common_dir:
+                await screen.leave_repositories()
+                return
+            view = await load_repository_view(repo)
+            store = StateStore(repo)
+            ui_state = store.load_ui()
+            operation = store.load_operation()
+            if self.screen is not screen or screen.focus_level != 0:
+                return
+            screen.save()
+        except (OSError, RuntimeError, ValueError) as error:
+            if self.screen is screen:
+                screen.reason(f"Could not open repository at {path}: {error}")
+            return
+
+        self.checkout = repo.root
+        self.repository_view = view
+        self.store = store
+        self.ui_state = ui_state
+        self.operation = operation
+        self.transfer_origin = None
+        remember_repository(view.primary)
+        self.switch_screen(Dashboard())  # pyright: ignore[reportUnknownMemberType]
 
     async def show_resume_prompt(self, state: OperationState) -> None:
         changed: list[str] = []

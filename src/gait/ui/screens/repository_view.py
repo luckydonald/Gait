@@ -57,10 +57,14 @@ async def paseo_overview(paseo: Paseo | None) -> PaseoOverview | None:
         return None
 
 
-async def load_repository_view(repo: Repository) -> RepositoryView:
+async def load_repository_view(repo: Repository, *, preview_from: RepositoryView | None = None) -> RepositoryView:
     paseo = Paseo.find(repo.root)
+
+    async def overview_for_view() -> PaseoOverview | None:
+        return preview_from.overview if preview_from else await paseo_overview(paseo)
+
     trees, branches, status, overview = await asyncio.gather(
-        repo.worktrees(), repo.branches(), repo.status(), paseo_overview(paseo)
+        repo.worktrees(), repo.branches(), repo.status(), overview_for_view()
     )
     primary = trees[0]
     by_ref = {branch.ref: branch for branch in branches}

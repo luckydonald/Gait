@@ -13,6 +13,11 @@ from gait.core.paseo import Workspace, parse_workspaces
 from tests.fixtures.demo_repo import DemoRepo, build_demo
 
 
+@pytest.fixture(autouse=True)
+def isolate_state_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
+
+
 @pytest.fixture
 def demo_repo(tmp_path: Path, request: pytest.FixtureRequest) -> DemoRepo:
     repo = build_demo(tmp_path)

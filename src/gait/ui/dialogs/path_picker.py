@@ -39,17 +39,19 @@ class PathPicker(ModalScreen[str | None]):
         Binding("escape", "cancel", "cancel", key_display="esc"),
     ]
 
-    def __init__(self, cwd: Path, initial: str = "") -> None:
+    def __init__(self, cwd: Path, initial: str = "", *, local_only: bool = False) -> None:
         super().__init__(classes="gait-modal")
         self.cwd = cwd
         self.initial = initial
+        self.local_only = local_only
         self.saved = ScreenState()
 
     def compose(self) -> ComposeResult:
         frame = Vertical(classes="picker-frame resume-frame")
-        frame.border_title = "Choose repository path or URL"
+        frame.border_title = "Choose local repository path" if self.local_only else "Choose repository path or URL"
         with frame:
-            yield Input(value=self.initial, id="repository-path", placeholder="Local path or Git URL")
+            placeholder = "Local Git checkout" if self.local_only else "Local path or Git URL"
+            yield Input(value=self.initial, id="repository-path", placeholder=placeholder)
             yield SelectList(self.saved, id="picker-list")
             yield Static("", id="path-message", markup=False)
         yield KeyFooter()
@@ -89,10 +91,15 @@ class PathPicker(ModalScreen[str | None]):
     def action_submit_path(self) -> None:
         raw = self.field.value.strip()
         if not raw:
-            self.query_one("#path-message", Static).update("Enter a repository path or URL.")
+            prompt = "Enter a local Git checkout path." if self.local_only else "Enter a repository path or URL."
+            self.query_one("#path-message", Static).update(prompt)
             return
         if "://" not in raw and not raw.startswith("git@"):
-            raw = str(self.cwd / Path(raw).expanduser())
+            try:
+                raw = str(self.cwd / Path(raw).expanduser())
+            except RuntimeError as error:
+                self.query_one("#path-message", Static).update(str(error))
+                return
         self.dismiss(raw)
 
     def action_cancel(self) -> None:

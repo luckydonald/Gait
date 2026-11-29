@@ -21,8 +21,15 @@ Press → or Tab to move from worktrees through commits, commit details, changed
 Press ←, Shift+Tab, or Esc to go back.
 The blue highlight shows which pane receives your keys. A gray highlight marks the selection in the other pane.
 
-Enter opens the focused view as a full screen. F11 switches between the full screen and the split view while keeping your selection.
+From worktrees and the panes to its right, Enter opens the focused view as a full screen.
+F11 switches between the full screen and the split view while keeping your selection.
 Below 40 columns, Gait uses full screens and hides F11. Use → and ← to walk through the same views.
+
+From worktrees, press ← or Esc to browse repositories. The list includes repositories opened in Gait, recent cherry-pick targets, and Paseo projects.
+Use ↑/↓ to preview a repository, then → or Enter to switch to it.
+Below 40 columns, the repository list fills the screen.
+Select **open path…** to enter a local Git checkout path, then press Shift+Enter to submit it.
+Gait remembers recently opened repositories in `$XDG_STATE_HOME/gait/repositories.json`. The default is `~/.local/state/gait/repositories.json`.
 
 ## Resolve conflicts
 

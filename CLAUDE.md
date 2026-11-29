@@ -20,6 +20,11 @@ The window shows the focused pane and its preview, or the parent pane next to th
 `src/gait/ui/app.py` restores selections when switching layouts and uses the terminal width to decide when to open the full-screen chain.
 The drill-down level stays in memory. Each launch starts on the worktrees pane.
 
+Level 0 previews repositories in a worker using the active repository's Paseo overview and separate selection state.
+Switching repositories loads a new state store and mounts a fresh dashboard.
+`src/gait/core/repositories.py` stores the global history of primary checkouts. The autouse fixture in `tests/conftest.py` sets `XDG_STATE_HOME` to each test's temporary directory.
+Set it to a disposable directory before launching Gait from a manual test script, too.
+
 ## Cleanup and continuation
 
 - `src/gait/core/cleanup.py` owns the cleanup order and rechecks the refs and worktree before each action. Both the terminal UI and shell command use it.

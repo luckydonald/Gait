@@ -9,14 +9,18 @@ from textual.binding import Binding, BindingType
 from textual.containers import Horizontal, Vertical
 from textual.events import ScreenResume
 from textual.widgets import Static
+from textual.worker import get_current_worker  # pyright: ignore[reportUnknownVariableType]
 
 from gait.core.git.details import CommitDetails, commit_details, commit_patch
-from gait.core.git.repo import Commit
+from gait.core.git.repo import Commit, Repository
 from gait.core.git.runner import CommandError
+from gait.core.repositories import read_repository_history, repository_paths, resolved_path
 from gait.core.shorten import shorten_branch, shortest_path
+from gait.core.state import ScreenState
+from gait.ui.dialogs.path_picker import PathPicker
 from gait.ui.screens.base import ListScreen
 from gait.ui.screens.history import CommitFiles, CommitList, CommitReview, PatchView
-from gait.ui.screens.repository_view import CheckoutRow
+from gait.ui.screens.repository_view import CheckoutRow, RepositoryView, load_repository_view
 from gait.ui.theme import BRANCH, DANGER, MAIN, SHA, ahead_behind_text
 from gait.ui.widgets.chrome import BindingLabels
 from gait.ui.widgets.commit_text import column, commit_label
@@ -24,6 +28,8 @@ from gait.ui.widgets.drill_panes import DrillFilesPane, DrillTextPane
 from gait.ui.widgets.select_list import Row, SelectList
 
 CHECKOUT_ACTIONS = {"rebase", "merge", "base", "log", "fetch", "pull"}
+OPEN_REPOSITORY_PATH = "open-path"
+REPOSITORY_PREVIEW = "repository-preview"
 
 
 def counts_text(row: CheckoutRow, main: str) -> str | Text:
@@ -34,6 +40,20 @@ def counts_text(row: CheckoutRow, main: str) -> str | Text:
     if row.branch and row.branch.remote:
         return "remote"
     return "–"
+
+
+def checkout_label(row: CheckoutRow, view: RepositoryView) -> Text:
+    label = column(shorten_branch(row.name, 16), 17, MAIN if row.name == view.main_branch else BRANCH)
+    label.append_text(column(counts_text(row, view.main_branch), 10))
+    label.append("✗ " if row.status and row.status.dirty else "  ", style=DANGER)
+    label.append(shortest_path(row.worktree.path, view.primary) if row.worktree else "–")
+    return label
+
+
+def visible_checkouts(view: RepositoryView) -> tuple[CheckoutRow, ...]:
+    incoming = view.incoming_main
+    rows = tuple(row for row in view.rows if row.branch is not None or row.worktree is not None)
+    return (incoming, *(row for row in rows if row.key != incoming.key)) if incoming else rows
 
 
 class Dashboard(BindingLabels, ListScreen):
@@ -76,6 +96,13 @@ class Dashboard(BindingLabels, ListScreen):
     def contents(self) -> ComposeResult:
         yield Static(self.resume_banner(), id="resume-banner", markup=False)
         with Horizontal(id="dashboard-panes"):
+            with Vertical(id="dashboard-repositories-pane", classes="dashboard-pane"):
+                yield Static(" Repositories", classes="pane-heading")
+                yield SelectList(ScreenState(), id="dashboard-repositories")
+            with Vertical(id="dashboard-repository-preview", classes="dashboard-pane"):
+                yield Static(" Worktrees / workspaces", classes="pane-heading")
+                yield Static(id="repository-preview-message", classes="pane-heading dim", markup=False)
+                yield SelectList(ScreenState(), id="repository-preview-rows", active=False)
             with Vertical(id="dashboard-left", classes="dashboard-pane"):
                 yield Static(" Worktrees / workspaces", classes="pane-heading")
                 yield SelectList(self.saved, id="dashboard-branches")
@@ -115,6 +142,14 @@ class Dashboard(BindingLabels, ListScreen):
         return self.query_one("#dashboard-branches", SelectList)
 
     @property
+    def repositories(self) -> SelectList:
+        return self.query_one("#dashboard-repositories", SelectList)
+
+    @property
+    def repository_preview(self) -> SelectList:
+        return self.query_one("#repository-preview-rows", SelectList)
+
+    @property
     def commit_list(self) -> SelectList:
         return self.query_one("#dashboard-commits", SelectList)
 
@@ -132,6 +167,8 @@ class Dashboard(BindingLabels, ListScreen):
 
     @property
     def listing(self) -> SelectList:
+        if self.focus_level == 0:
+            return self.repositories
         if self.focus_level == 2:
             return self.commit_list
         if self.focus_level == 4:
@@ -189,11 +226,11 @@ class Dashboard(BindingLabels, ListScreen):
 
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
         if action == "command" and parameters and parameters[0] in CHECKOUT_ACTIONS:
-            return self.focus_level <= 2 and (parameters != ("rebase",) or not self.remote_selected)
+            return 1 <= self.focus_level <= 2 and (parameters != ("rebase",) or not self.remote_selected)
         if action in {"worktrees", "fast_forward_or_fetch"}:
-            return self.focus_level <= 2
+            return 1 <= self.focus_level <= 2
         if action == "single_pane":
-            return not self.gait.single_pane
+            return self.focus_level > 0 and not self.gait.single_pane
         if action == "whole_diff":
             return self.focus_level == 3
         if action == "syntax":
@@ -201,21 +238,14 @@ class Dashboard(BindingLabels, ListScreen):
         return True
 
     def checkout_rows(self) -> tuple[CheckoutRow, ...]:
-        view = self.gait.view
-        incoming = view.incoming_main
-        if incoming:
-            return (incoming, *(row for row in view.rows if row.key != incoming.key))
-        return view.rows
+        return visible_checkouts(self.gait.view)
 
     def refresh_checkout_rows(self) -> None:
         banner = self.query_one("#resume-banner", Static)
         message = self.resume_banner()
         banner.update(message)
         banner.display = bool(message)
-        rows = [
-            Row(row.key, self.branch_label(row))
-            for row in self.checkout_rows() if row.branch is not None or row.worktree is not None
-        ]
+        rows = [Row(row.key, checkout_label(row, self.gait.view)) for row in self.checkout_rows()]
         self.branches.set_rows(rows)
         if self.pinned_checkout != self.checkout_identity:
             self.pinned_checkout = None
@@ -341,25 +371,27 @@ class Dashboard(BindingLabels, ListScreen):
     def show_levels(self) -> None:
         level = self.focus_level
         if self.gait.single_pane:
-            visible = (1,)
+            visible = (0,) if level == 0 else (1,)
         elif level == 5 or (level == 3 and self.details is not None and not self.details.files):
             visible = (level - 1, level)
         else:
             visible = (level, level + 1)
         self.visible_levels = visible
         panes = (
+            self.query_one("#dashboard-repositories-pane", Vertical),
             self.query_one("#dashboard-left", Vertical),
             self.query_one("#dashboard-right", Vertical),
             self.details_pane, self.files_pane, self.diff_pane,
         )
-        for number, pane in enumerate(panes, 1):
-            pane.display = number in visible
+        for number, pane in enumerate(panes):
+            pane.display = number in visible and (number != 1 or level != 0)
             pane.set_class(len(visible) == 2 and number == visible[0], "dashboard-leading")
             pane.set_class(number == level, "drill-focused")
         for number, listing in ((1, self.branches), (2, self.commit_list), (4, self.files_pane.listing)):
             if listing.active != (number == level):
                 listing.active = number == level
                 listing.redraw()
+        self.query_one("#dashboard-repository-preview", Vertical).display = visible == (0, 1)
         self.refresh_bindings()
 
     async def on_mount(self) -> None:
@@ -372,6 +404,9 @@ class Dashboard(BindingLabels, ListScreen):
 
     async def resume_dashboard(self) -> None:
         if self.gait.screen is self:
+            if self.focus_level == 0:
+                await self.sync_layout()
+                return
             try:
                 if checkout := self.selected_checkout:
                     await self.gait.refresh_changed_checkout(checkout)
@@ -386,16 +421,97 @@ class Dashboard(BindingLabels, ListScreen):
         if self.gait.single_pane and self.focus_level > 1:
             for entry in self.narrow_history_chain():
                 self.gait.push_history(entry)
-        elif self.gait.single_pane != (self.visible_levels == (1,)):
-            await self.refresh_rows()
+        elif self.gait.single_pane != (len(self.visible_levels) == 1):
+            if self.focus_level == 0:
+                self.show_levels()
+                self.refresh_repository_preview()
+            else:
+                await self.refresh_rows()
 
-    def branch_label(self, row: CheckoutRow) -> Text:
+    def save(self) -> None:
+        # A replaced dashboard has already saved to its repository's store.
+        if self in self.gait.screen_stack:
+            super().save()
+
+    async def show_repositories(self) -> None:
         view = self.gait.view
-        label = column(shorten_branch(row.name, 16), 17, MAIN if row.name == view.main_branch else BRANCH)
-        label.append_text(column(counts_text(row, view.main_branch), 10))
-        label.append("✗ " if row.status and row.status.dirty else "  ", style=DANGER)
-        label.append(shortest_path(row.worktree.path, view.primary) if row.worktree else "–")
-        return label
+        current = resolved_path(view.primary) or view.primary
+        projects = (project.path for project in view.overview.projects) if view.overview else ()
+        paths = await repository_paths(current, [
+            *read_repository_history(), *self.gait.ui_state.recent_repositories, *projects,
+        ])
+        if self.gait.screen is not self:
+            return
+        rows: list[Row] = []
+        for path in paths:
+            label = Text(path.name or str(path), style=MAIN if path == current else BRANCH)
+            if path == current:
+                label.append(" (open)", style="dim")
+            label.append(f" {shortest_path(path, current)}", style="dim")
+            rows.append(Row(str(path), label))
+        rows.append(Row(OPEN_REPOSITORY_PATH, Text("open path…")))
+        self.repositories.saved.selection = str(current)
+        self.repositories.set_rows(rows)
+        self.focus_level = 0
+        self.show_levels()
+        self.refresh_repository_preview()
+
+    @property
+    def selected_repository_path(self) -> Path | None:
+        selected = self.repositories.selected
+        return Path(selected.key) if selected and selected.key != OPEN_REPOSITORY_PATH else None
+
+    def preview_message(self, message: str) -> None:
+        notice = self.query_one("#repository-preview-message", Static)
+        notice.update(message)
+        notice.display = bool(message)
+
+    def refresh_repository_preview(self) -> None:
+        self.repository_preview.saved.selection = None
+        self.repository_preview.saved.scroll = 0
+        self.repository_preview.set_rows([])
+        self.repository_preview.scroll_home(animate=False, immediate=True)
+        self.preview_message("")
+        if not self.gait.single_pane and (path := self.selected_repository_path):
+            self.preview_message(" Loading checkout preview…")
+            self.run_worker(
+                self.load_repository_preview(path, self.gait.view), group=REPOSITORY_PREVIEW, exclusive=True,
+            )
+        else:
+            self.workers.cancel_group(self, REPOSITORY_PREVIEW)  # pyright: ignore[reportUnknownMemberType]
+
+    async def load_repository_preview(self, path: Path, current: RepositoryView) -> None:
+        error = ""
+        rows: list[Row] = []
+        try:
+            view = current if path == resolved_path(current.primary) else await load_repository_view(
+                await Repository.open(path), preview_from=current,
+            )
+            rows = [Row(row.key, checkout_label(row, view)) for row in visible_checkouts(view)]
+        except (CommandError, OSError, ValueError) as failure:
+            error = f" Preview unavailable: {failure}"
+        if not get_current_worker().is_cancelled and self.focus_level == 0 and path == self.selected_repository_path:
+            self.preview_message(error)
+            self.repository_preview.set_rows(rows)
+
+    async def leave_repositories(self) -> None:
+        self.workers.cancel_group(self, REPOSITORY_PREVIEW)  # pyright: ignore[reportUnknownMemberType]
+        self.focus_level = 1
+        await self.refresh_rows()
+
+    async def open_repository(self) -> None:
+        if (selected := self.repositories.selected) is None:
+            return
+        if selected.key == OPEN_REPOSITORY_PATH:
+            self.gait.push_screen(PathPicker(self.gait.view.repo.root, local_only=True), self.open_repository_path)
+        elif self.selected_repository_path == resolved_path(self.gait.view.primary):
+            await self.leave_repositories()
+        else:
+            await self.open_repository_path(selected.key)
+
+    async def open_repository_path(self, path: str | None) -> None:
+        if path is not None:
+            await self.gait.switch_repository(self, path)
 
     async def action_move(self, offset: int) -> None:
         if pane := self.text_pane:
@@ -416,6 +532,9 @@ class Dashboard(BindingLabels, ListScreen):
             await super().action_edge(position)
 
     async def selection_changed(self) -> None:
+        if self.focus_level == 0:
+            self.refresh_repository_preview()
+            return
         if self.focus_level == 1 and self.checkout_identity != self.pinned_checkout:
             self.pinned_checkout = None
         if not self.gait.single_pane:
@@ -426,11 +545,16 @@ class Dashboard(BindingLabels, ListScreen):
 
     async def action_drill(self, direction: int) -> None:
         if direction < 0:
-            if self.focus_level > 1:
+            if self.focus_level == 1:
+                await self.show_repositories()
+            elif self.focus_level > 1:
                 self.focus_level -= 1
                 if self.focus_level == 1 and self.commit_checkout != self.checkout_identity:
                     await self.refresh_commits()
                 await self.refresh_drill()
+            return
+        if self.focus_level == 0:
+            await self.open_repository()
             return
         if self.gait.single_pane:
             await self.open_checkout()
@@ -505,7 +629,9 @@ class Dashboard(BindingLabels, ListScreen):
 
     async def action_open(self) -> None:
         level = self.focus_level
-        if level == 1:
+        if level == 0:
+            await self.open_repository()
+        elif level == 1:
             chosen = self.selected_checkout
             if chosen and chosen == self.gait.view.incoming_main:
                 await self.gait.show_main_upstream(self, chosen)

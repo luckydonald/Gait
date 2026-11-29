@@ -1685,3 +1685,38 @@ No Phase 1 deviations. The prompt hook added `712df0a`, touching only [`ai/promp
 > - [Answer (`3002` chars, `2.95 KB`)](output/agents/026.b519m6ref/result.md)
 > - [Raw log (`3370` chars, `3.31 KB`)](/private/tmp/claude-501/-Users-user-Documents-programming-Python-Gait/e7032fd3-3877-42fe-9c7d-1617373fff39/tasks/b519m6ref.output)
 
+❯ <paseo-system version="1" kind="agent-notification" source-agent-id="0ec9348a-6319-4a34-a354-0ba40efc1f4b" message-id="7ac04486-39a0-425e-838e-b717f578a281" source-server-id="srv_7-lEIHx6hO-F" source-agent-title="Gait: drill-down split panes" event="finished">
+Agent 0ec9348a-6319-4a34-a354-0ba40efc1f4b (Gait: drill-down split panes) finished.
+
+Server: srv_7-lEIHx6hO-F
+
+&lt;agent-response&gt;
+---
+
+Phase 2 is complete and left uncommitted on `mane`. Pressing ← or Esc from Worktrees opens Repositories. The preview follows the highlighted repository without changing the open repository’s selection. Enter or → switches repositories, and below 40 columns the repository list fills the screen.
+
+**Changed files**
+
+- History and switching — [repositories.py](/Users/user/Documents/programming/Python/Gait/src/gait/core/repositories.py), `app.py`, `dashboard.py`, and `repository_view.py`.
+- Dialogs and docs — `help.py`, `path_picker.py`, `README.md`, `CLAUDE.md`, and `CHANGELOG.md`.
+- Tests — `conftest.py`, `test_drilldown_ui.py`, `test_repositories.py`, and `test_repositories_ui.py`. Test and manual runs used a temporary `XDG_STATE_HOME`.
+
+**Verification**
+
+- `uv run pytest` passed with **279 tests and 92 snapshots**. The live Paseo test skipped because `paseo status` returned `EPERM` in the sandbox, the same skip as before this change.
+- The targeted test run passed all 37 selected tests. The targeted snapshot-update runs passed, and I reviewed all three new snapshots and both updated Help snapshots.
+- `uv run pyright` and `git diff --check` passed.
+- Reviewed 18 Pilot renders across 39×21, 51×21, and 100×30. A real PTY run verified repository navigation, switching, and F11 after the switch.
+
+No Phase 2 deviations.
+&lt;/agent-response&gt;
+</paseo-system>
+
+❯ Task Notification:
+> - Task `b9wguqoaj` <kbd>completed</kbd>
+> - Tool `toolu_01H7pECAnj8GA7ywNwYnGUJs`
+> - > Background command "Wait for the Codex agent to finish Phase 3" completed (exit code 0)
+> - [Query (`87` chars, `87 B`)](output/agents/027.b9wguqoaj/prompt.md)
+> - [Answer (`3002` chars, `2.95 KB`)](output/agents/027.b9wguqoaj/result.md)
+> - [Raw log (`3362` chars, `3.3 KB`)](/private/tmp/claude-501/-Users-user-Documents-programming-Python-Gait/e7032fd3-3877-42fe-9c7d-1617373fff39/tasks/b9wguqoaj.output)
+

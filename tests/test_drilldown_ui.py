@@ -52,7 +52,7 @@ async def test_split_window_follows_selection_and_marks_focus(stable_ui: DemoRep
         row = dashboard.commit_list.selected
         assert row and dashboard.commit_list.row_text(row).plain.startswith(" • ")
         assert any(span.style == "on #444444" for span in dashboard.commit_list.row_text(row).spans)
-        await pilot.press("left", "escape", "down")
+        await pilot.press("left", "right", "down")
         assert dashboard.focus_level == 1
         assert dashboard.selected_commit and dashboard.selected_commit.sha == stable_ui.branch_tip
         await pilot.press("home", "tab", "down")
