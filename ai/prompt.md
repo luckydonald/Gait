@@ -430,3 +430,5 @@ Read [@`ai/prompt.md`](./prompt.md) and all files mentioned there; all the `ai/p
 
 ❯ The plan will then once more be executed by codex.
 
+❯ Tell it to enable the [/commit-with-lplp-style](./skills/commit-with-lplp-style/SKILL.md)
+
