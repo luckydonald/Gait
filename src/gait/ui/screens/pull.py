@@ -11,10 +11,11 @@ from gait.core.git.repo import Commit
 from gait.core.pull import PullPreview, PullStrategy
 from gait.ui.screens.base import ListScreen
 from gait.ui.theme import MAIN, SHA
+from gait.ui.widgets.chrome import BindingLabels
 from gait.ui.widgets.select_list import Row, SelectList
 
 
-class PullScreen(ListScreen):
+class PullScreen(BindingLabels, ListScreen):
     screen_id = "S24"
     BINDINGS: ClassVar[list[BindingType]] = [
         Binding("up", "move(-1)", "strategy", key_display="↑↓"),
@@ -23,13 +24,15 @@ class PullScreen(ListScreen):
         Binding("escape", "back", "cancel", key_display="esc"),
     ]
 
-    def __init__(self, preview: PullPreview) -> None:
+    def __init__(self, preview: PullPreview, *, reconcile: bool = False) -> None:
         super().__init__()
         self.preview = preview
+        self.reconcile = reconcile
 
     def contents(self) -> ComposeResult:
         upstream, local = self.preview.upstream.name, self.preview.local.name
-        head = Text(" git pull   ").append(upstream, style=MAIN).append(" → ").append(local, style=MAIN)
+        head = Text(" Upstream reconciliation   " if self.reconcile else " git pull   ")
+        head.append(upstream, style=MAIN).append(" ↔ " if self.reconcile else " → ").append(local, style=MAIN)
         yield Static(head.append("\n"), classes="pane-heading")
         yield Static(self.commits_summary(), classes="pane-heading")
         yield SelectList(self.saved, id="pull-strategies")
@@ -57,13 +60,30 @@ class PullScreen(ListScreen):
     def append_commit(text: Text, commit: Commit) -> None:
         text.append(commit.short, style=SHA).append(f"  {commit.subject}\n")
 
+    def binding_label(self, action: str, default: str) -> str:
+        return "apply" if self.reconcile and action == "pull" else default
+
     def on_mount(self) -> None:
         upstream = self.preview.upstream.name
-        self.listing.set_rows([
+        strategies = [
             Row("rebase", Text("Rebase local commits onto ").append(upstream, style=MAIN)),
             Row("merge", Text("Merge ").append(upstream, style=MAIN)),
             Row("ff-only", Text("Fast-forward only", style="dim" if self.preview.divergence else "")),
-        ])
+        ]
+        if self.reconcile:
+            self.listing.add_class("reconcile-strategies")
+            strategies = [
+                Row("rebase", Text("Pull (rebase local onto ").append(upstream, style=MAIN).append(")")),
+                Row("force-push", Text("Force push (discard incoming commits from ").append(upstream, style=MAIN).append(")")),
+                Row(
+                    "reverse-rebase",
+                    Text("Reverse rebase (rebase remote onto local, then force push)", style="" if self.preview.outgoing else "dim"),
+                    selectable=bool(self.preview.outgoing),
+                ),
+                Row("merge", Text("Merge ").append(upstream, style=MAIN).append(" into local (creates a merge commit)")),
+                Row("ff-only", Text("Fast-forward only", style="dim" if self.preview.outgoing else ""), selectable=not self.preview.outgoing),
+            ]
+        self.listing.set_rows(strategies)
         if self.preview.divergence:
             self.reason(self.preview.divergence)
 

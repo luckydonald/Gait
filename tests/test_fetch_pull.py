@@ -7,8 +7,9 @@ import pytest
 
 from gait.core.fetch import fetch_all
 from gait.core.git.repo import Repository
+from gait.core.git.runner import CommandError
 from gait.core.operation import OperationError
-from gait.core.pull import PullStrategy, fast_forward_pull, prepare_pull, pull_operation
+from gait.core.pull import PullStrategy, fast_forward_pull, overwrite_upstream, prepare_pull, pull_operation, push_with_lease
 from gait.core.sequencer import Sequencer
 from tests.fixtures.demo_repo import DemoRepo, commit, git
 
@@ -103,3 +104,42 @@ async def test_diverged_pull_uses_conflict_sequencer(isolated_demo: DemoRepo, st
     assert completed.phase == "completed"
     assert await repo.resolve("origin/deploy4") == fixture.incoming
     assert await repo.resolve("deploy4") == completed.result_head
+
+
+async def test_reverse_rebase_can_resume_and_push_without_moving_local_branch(isolated_demo: DemoRepo) -> None:
+    fixture = local_upstream(isolated_demo)
+    repo = await Repository.open(fixture.demo.main)
+    preview = await prepare_pull(repo, fetch=True)
+    sequencer = Sequencer(repo)
+    await sequencer.start(await pull_operation(repo, preview, "reverse-rebase"))
+    state = await sequencer.advance()
+    assert state.phase == "conflict" and state.temporary
+    checkout = await Repository.open(state.worktree)
+    await checkout.git.run("checkout", "--theirs", "--", "bot/polls.py")
+    await checkout.git.run("add", "--", "bot/polls.py")
+
+    state = await Sequencer(repo).advance(resume=True)
+    assert state.phase == "completed" and not state.worktree.exists()
+    assert await repo.resolve("deploy4") == preview.local.sha
+    assert await repo.resolve("origin/deploy4") == preview.upstream.sha
+    assert await repo.resolve(f"bak/{state.result_head}") == state.result_head
+    replayed = await repo.commits_between(preview.local.sha, state.result_head)
+    assert [item.subject for item in replayed] == [item.subject for item in reversed(preview.incoming)]
+    await push_with_lease(repo, state.push_remote, state.push_ref, state.source_head, state.result_head)
+    assert git(fixture.remote, isolated_demo.env, "rev-parse", "deploy4") == state.result_head
+
+
+async def test_force_push_rejects_unfetched_remote_change(isolated_demo: DemoRepo) -> None:
+    fixture = local_upstream(isolated_demo)
+    repo = await Repository.open(fixture.demo.main)
+    preview = await prepare_pull(repo, fetch=True)
+    remote = await Repository.open(fixture.remote)
+    next_tip = await remote.resolve("HEAD")
+    await remote.git.run("update-ref", "refs/heads/deploy4", next_tip, preview.upstream.sha)
+    with pytest.raises(CommandError, match="stale info"):
+        await overwrite_upstream(repo, preview)
+    assert await remote.resolve("deploy4") == next_tip
+    preview = await prepare_pull(repo, fetch=True)
+    await overwrite_upstream(repo, preview)
+    assert await remote.resolve("deploy4") == preview.local.sha
+    assert await repo.resolve(f"bak/{next_tip}") == next_tip

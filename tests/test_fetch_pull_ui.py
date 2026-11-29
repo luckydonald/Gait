@@ -5,11 +5,13 @@ from textual.pilot import Pilot
 
 from gait.ui.app import GaitApp
 from gait.ui.screens.conflict import ConflictOverview
+from gait.ui.screens.dashboard import Dashboard
 from gait.ui.screens.fetch import FetchChanges, FetchOutput, FetchScreen
 from gait.ui.screens.history import CommitFiles, CommitList, CommitReview
 from gait.ui.screens.pull import PullScreen
+from gait.ui.screens.result import OperationResult
 from gait.ui.widgets.chrome import ReasonBanner
-from tests.fixtures.demo_repo import DemoRepo
+from tests.fixtures.demo_repo import DemoRepo, git
 from tests.test_conflict_ui import wait_for_overview
 from tests.test_fetch_pull import local_upstream
 from tests.test_navigation import current_screen
@@ -92,3 +94,30 @@ def test_fetch_pull_snapshot(screen_id: str, stable_ui: DemoRepo, snap_compare: 
             await open_pull(app, pilot)
 
     assert snap_compare(app, terminal_size=(100, 30), run_before=drive)
+
+
+async def test_dashboard_prioritizes_main_upstream_and_opens_reconciliation(stable_ui: DemoRepo) -> None:
+    fixture = local_upstream(stable_ui, failed_remote=True)
+    app = GaitApp(stable_ui.feature)
+    async with app.run_test(size=(100, 30)) as pilot:
+        await open_fetch(app, pilot)
+        await pilot.press("escape", "home")
+        dashboard = current_screen(app)
+        assert isinstance(dashboard, Dashboard)
+        assert dashboard.listing.selected and dashboard.listing.selected.key == "refs/remotes/origin/deploy4"
+        assert len([row for row in dashboard.listing.rows if row.key == "refs/remotes/origin/deploy4"]) == 1
+        await pilot.press("right")
+        assert dashboard.listing.selected and dashboard.listing.selected.key == fixture.incoming
+        await pilot.press("left", "enter")
+        screen = current_screen(app)
+        assert isinstance(screen, PullScreen) and screen.reconcile
+        assert screen.preview.local.name == "deploy4"
+        assert [row.key for row in screen.listing.rows] == ["rebase", "force-push", "reverse-rebase", "merge", "ff-only"]
+        await pilot.press("down", "enter", "enter")
+        assert current_screen(app) is screen
+        assert git(fixture.remote, stable_ui.env, "rev-parse", "deploy4") == fixture.incoming
+        await pilot.press("enter", "left", "enter")
+        assert isinstance(current_screen(app), OperationResult)
+        assert git(fixture.remote, stable_ui.env, "rev-parse", "deploy4") == screen.preview.local.sha
+        await pilot.press("escape")
+        assert app.view.incoming_main is None

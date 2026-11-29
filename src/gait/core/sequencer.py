@@ -62,7 +62,7 @@ class Sequencer:
                 commits=[commit.sha for commit in plan.commits], mode=plan.mode, source_ref=plan.source.ref,
                 destination_ref=plan.destination.ref, source_head=plan.source.sha, destination_head=plan.destination.sha,
                 checkout_ref=checkout_ref, backup=backup, temporary=temporary, edits=edits or {},
-                fast_forward_destination=plan.fast_forward_destination,
+                fast_forward_destination=plan.fast_forward_destination, push_remote=plan.push_remote, push_ref=plan.push_ref,
             )
             self.store.save_operation(state)
             return state
@@ -177,7 +177,11 @@ class Sequencer:
         assigned = await checkout_for(self.repo, state.checkout_ref)
         if assigned is not None and assigned.path != state.worktree:
             raise OperationError(f"The replay branch is now checked out at {assigned.path}.")
-        await move_ref(self.repo, state.checkout_ref, old, state.result_head)
+        if state.push_remote:
+            # Keep the rebased tip reachable for the push after removing the temporary worktree.
+            await create_backup_tag(self.repo, state.result_head)
+        else:
+            await move_ref(self.repo, state.checkout_ref, old, state.result_head)
         if state.kind == "rebase" and state.fast_forward_destination:
             await fast_forward(self.repo, state.destination_ref, state.destination_head, state.result_head)
             state.destination_moved = True
@@ -194,7 +198,7 @@ class Sequencer:
             if state.phase == "completed":
                 raise OperationError("The operation is already complete.")
             await restore_destination(self.repo, state)
-            await restore_checkout(self.repo, state)
+            await restore_checkout(self.repo, state, preserve_ref=bool(state.push_remote))
             self.store.clear_operation()
             return state
 

@@ -19,6 +19,8 @@ class OperationPlan:
     commits: tuple[Commit, ...]
     mode: ConflictMode = "direct"
     fast_forward_destination: bool = True
+    push_remote: str = ""
+    push_ref: str = ""
 
 
 async def prepare_operation(

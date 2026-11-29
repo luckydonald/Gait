@@ -41,6 +41,7 @@ class RepositoryView:
     adopted: tuple[Path, GitOperation] | None
     paseo: Paseo | None
     overview: PaseoOverview | None
+    incoming_main: CheckoutRow | None = None
 
 
 async def paseo_overview(paseo: Paseo | None) -> PaseoOverview | None:
@@ -99,7 +100,13 @@ async def load_repository_view(repo: Repository) -> RepositoryView:
             CheckoutRow(space.id, None, None, None, None, space, None)
             for space in overview.workspaces if space.id not in represented and space.project_id in projects
         )
+    upstream = by_ref.get(main.upstream or f"refs/remotes/origin/{main.name}") if main else None
+    incoming_main = None
+    if main and upstream and upstream.remote and upstream.sha != main.sha:
+        counts = await repo.ahead_behind(upstream.sha, main.sha)
+        if counts.ahead:
+            incoming_main = CheckoutRow(upstream.ref, upstream, None, None, counts, None, upstream.sha)
     active = next((item for item in adopted if item[0] == repo.root), None)
     if active is None and adopted:
         active = min(adopted, key=lambda item: item[0])
-    return RepositoryView(repo, primary.path, main.name if main else status.branch or "HEAD", status, tuple(rows), active, paseo, overview)
+    return RepositoryView(repo, primary.path, main.name if main else status.branch or "HEAD", status, tuple(rows), active, paseo, overview, incoming_main)

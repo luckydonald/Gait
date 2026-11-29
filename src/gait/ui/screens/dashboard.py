@@ -110,17 +110,23 @@ class Dashboard(ListScreen):
     @property
     def selected_checkout(self) -> CheckoutRow | None:
         selected = self.query_one("#dashboard-branches", SelectList).selected
-        return next((row for row in self.gait.view.rows if selected and row.key == selected.key), None)
+        return next((row for row in self.checkout_rows() if selected and row.key == selected.key), None)
+
+    def checkout_rows(self) -> tuple[CheckoutRow, ...]:
+        view = self.gait.view
+        incoming = view.incoming_main
+        if incoming:
+            return (incoming, *(row for row in view.rows if row.key != incoming.key))
+        return view.rows
 
     async def refresh_rows(self) -> None:
         banner = self.query_one("#resume-banner", Static)
         message = self.resume_banner()
         banner.update(message)
         banner.display = bool(message)
-        view = self.gait.view
         rows = [
             Row(row.key, self.branch_label(row))
-            for row in view.rows if row.branch is not None or row.worktree is not None
+            for row in self.checkout_rows() if row.branch is not None or row.worktree is not None
         ]
         self.query_one("#dashboard-branches", SelectList).set_rows(rows)
         await self.refresh_commits()
@@ -182,6 +188,9 @@ class Dashboard(ListScreen):
 
     async def action_open(self) -> None:
         if chosen := self.selected_checkout:
+            if self.saved.pane == "left" and chosen == self.gait.view.incoming_main:
+                await self.gait.show_main_upstream(self, chosen)
+                return
             commit = self.listing.selected if self.saved.pane == "right" else None
             await self.gait.show_checkout_commits(chosen, commit.key if commit else None)
 

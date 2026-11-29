@@ -28,7 +28,10 @@ from gait.core.git.repo import Branch, Commit, Repository
 from gait.core.git.runner import CommandError
 from gait.core.replay_worktrees import operation_checkout
 from gait.core.operation import OperationError, OperationPlan
-from gait.core.pull import PullPreview, PullStrategy, fast_forward_pull, prepare_pull, pull_operation
+from gait.core.pull import (
+    PullPreview, PullStrategy, compare_upstream, fast_forward_pull, overwrite_upstream, prepare_pull, pull_operation,
+    push_with_lease,
+)
 from gait.core.sequencer import Sequencer
 from gait.core.editing.excerpt import Scratch
 from gait.core.editing.rename_file import parse_rename, render_rename
@@ -266,6 +269,21 @@ class GaitApp(App[None]):
         else:
             screen.reason("This action is unavailable.")
 
+    async def show_main_upstream(self, screen: GaitScreen, row: CheckoutRow) -> None:
+        if self.active_operation or self.view.adopted:
+            screen.reason("Finish or abort the current operation first.")
+            return
+        main_ref = f"refs/heads/{self.view.main_branch}"
+        main = next((item.branch for item in self.view.rows if item.branch and item.branch.ref == main_ref), None)
+        if main is None or row.branch is None:
+            return
+        try:
+            preview = await compare_upstream(self.view.repo, main, row.branch)
+        except (OSError, RuntimeError, ValueError) as error:
+            screen.reason(str(error))
+        else:
+            self.push_screen(PullScreen(preview, reconcile=True))
+
     def show_pull(self, screen: GaitScreen, reports: tuple[FetchReport, ...] = ()) -> None:
         if self.active_operation or self.view.adopted:
             screen.reason("Finish or abort the current operation first.")
@@ -285,13 +303,37 @@ class GaitApp(App[None]):
     async def run_pull(self, screen: PullScreen, preview: PullPreview, strategy: PullStrategy) -> None:
         repo = self.view.repo
         try:
-            if strategy == "ff-only" or not preview.outgoing or not preview.incoming:
+            if strategy == "force-push":
+                self.push_screen(
+                    ConfirmDialog(
+                        "Overwrite the upstream branch?",
+                        f"Replace {preview.upstream.name} with {preview.local.name} and remove "
+                        f"{len(preview.incoming)} incoming commit(s) from the remote branch.",
+                        "Force push", destructive=True,
+                    ),
+                    lambda accepted: self.overwrite_main_upstream(screen, preview, accepted),
+                )
+                return
+            can_fast_forward = not (preview.outgoing and preview.incoming)
+            prefer_fast_forward = strategy == "rebase" or (strategy == "merge" and not screen.reconcile)
+            if strategy == "ff-only" or (prefer_fast_forward and can_fast_forward):
                 message = await fast_forward_pull(repo, preview)
                 await self.refresh_repo(repo)
                 self.show_operation_result(None, message)
             else:
                 plan = await pull_operation(repo, preview, strategy)
                 await self.start_operation(screen, plan, {})
+        except (OSError, RuntimeError, ValueError) as error:
+            screen.reason(str(error))
+
+    async def overwrite_main_upstream(self, screen: PullScreen, preview: PullPreview, accepted: bool | None) -> None:
+        if not accepted:
+            return
+        repo = self.view.repo
+        try:
+            message = await overwrite_upstream(repo, preview)
+            await self.refresh_repo(repo)
+            self.show_operation_result(None, message)
         except (OSError, RuntimeError, ValueError) as error:
             screen.reason(str(error))
 
@@ -536,7 +578,7 @@ class GaitApp(App[None]):
             self.switch_screen(result)  # pyright: ignore[reportUnknownMemberType]
         else:
             self.push_screen(result)
-        if state and state.kind == "patch" and state.ask_to_push and not (failed or aborted):
+        if state and state.push_remote and (state.kind == "rebase" or state.ask_to_push) and not (failed or aborted):
             self.call_after_refresh(self.confirm_push, state)
 
     def confirm_abort(self, callback: Callable[[bool | None], Awaitable[None]]) -> None:
@@ -613,6 +655,16 @@ class GaitApp(App[None]):
         self.push_screen(CleanupScreen(cleanup))
 
     def confirm_push(self, state: OperationState) -> None:
+        if state.kind == "rebase" and state.push_remote:
+            self.push_screen(
+                ConfirmDialog(
+                    "Force push the rebased upstream?",
+                    f"Replace {state.branch} at {state.source_head[:8]} with the rebased tip {state.result_head[:8]}.",
+                    "Force push", destructive=True,
+                ),
+                lambda accepted: self.push_reverse_rebase(state, accepted),
+            )
+            return
         if state.kind == "patch" and state.push_remote:
             self.push_screen(
                 ConfirmDialog("Push patched branch?", f"Push to {state.destination}?", "Push"),
@@ -625,6 +677,17 @@ class GaitApp(App[None]):
             ConfirmDialog("Push branch?", f"Push {name} to its configured upstream?", "Push"),
             lambda accepted: self.push_confirmed(ref, accepted),
         )
+
+    async def push_reverse_rebase(self, state: OperationState, accepted: bool | None) -> None:
+        if not accepted or not isinstance(self.screen, GaitScreen):
+            return
+        repo = self.view.repo
+        try:
+            await push_with_lease(repo, state.push_remote, state.push_ref, state.source_head, state.result_head)
+            await self.refresh_repo(repo)
+            self.notify(f"Pushed {state.branch}.")
+        except (OSError, RuntimeError) as error:
+            self.screen.reason(str(error))
 
     async def push_patch_confirmed(self, state: OperationState, accepted: bool | None) -> None:
         if not accepted or not isinstance(self.screen, GaitScreen):

@@ -192,3 +192,7 @@ SelectList {
     height: auto;
     max-height: 3;
 }
+
+#pull-strategies.reconcile-strategies {
+    max-height: 5;
+}

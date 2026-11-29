@@ -508,3 +508,12 @@ The remaining design question is whether to train `git rerere` from prior base m
 
 › The main screen, the right side (recent commits) should show those of the current selection (branch) on the left.
 
+› Separate [/commit-with-lplp-style](./skills/commit-with-lplp-style/SKILL.md) commits each:
+- main view: if origin of whatever our main branch is is ahead, show it in the list as well, top most. Basically we’d have the following options:
+  1. Pull (rebase local on top)
+  2. Force push (throw away remote commits)
+  3. Reverse rebase (rebase remote onto local, then force push)
+  4. Merge (similar to base/base stuff, not recommend)
+  5. (Am I missing some?)
+- On that same main screen, if the left (branch) list selection moves down, keep it within the visible area. A selection I can’t see, as it does not scroll, is not helpful. (Might be general list handling to fix globally)
+

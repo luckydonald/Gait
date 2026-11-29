@@ -105,9 +105,9 @@ async def restore_destination(repo: Repository, state: OperationState) -> None:
         await destination.git.run("reset", "--keep", state.destination_head)
 
 
-async def restore_checkout(repo: Repository, state: OperationState) -> None:
+async def restore_checkout(repo: Repository, state: OperationState, *, preserve_ref: bool = False) -> None:
     original = state.source_head if state.kind == "rebase" else state.destination_head
-    current = await repo.resolve(state.checkout_ref)
+    current = original if preserve_ref else await repo.resolve(state.checkout_ref)
     if current not in {original, state.result_head}:
         raise OperationError(f"{state.checkout_ref} changed outside Gait and cannot be restored automatically.")
 

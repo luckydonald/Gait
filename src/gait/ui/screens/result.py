@@ -44,7 +44,8 @@ class OperationResult(BindingLabels, GaitScreen):
         if action == "push_result" and self.operation:
             state = self.operation
             branch = state.branch if state.kind == "rebase" and not state.fast_forward_destination else state.destination
-            return f"push {branch}"
+            verb = "force push" if state.kind == "rebase" and state.push_remote else "push"
+            return f"{verb} {branch}"
         return default
 
     def contents(self) -> ComposeResult:
