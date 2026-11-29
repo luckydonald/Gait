@@ -183,6 +183,9 @@ class Repository:
     async def resolve(self, ref: str) -> str:
         return (await self.git.text("rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}")).strip()
 
+    async def resolve_tree(self, ref: str) -> str:
+        return (await self.git.text("rev-parse", "--verify", "--end-of-options", f"{ref}^{{tree}}")).strip()
+
     async def ahead_behind(self, branch: str, base: str) -> AheadBehind:
         branch_sha, base_sha = await asyncio.gather(self.resolve(branch), self.resolve(base))
         ahead, behind = map(

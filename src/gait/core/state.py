@@ -64,6 +64,11 @@ class OperationState(BaseModel):
     pause_files: dict[str, str] = Field(default_factory=dict)
     draft_step: str = ""
     draft_digest: str = ""
+    patch_source: Path | None = None
+    patch_paths: list[Path] = Field(default_factory=list[Path])
+    push_remote: str = ""
+    push_ref: str = ""
+    ask_to_push: bool = False
     resolutions: dict[str, ResolutionRecord] = Field(default_factory=dict)
     version: Literal[1] = 1
 
@@ -80,6 +85,7 @@ class ScreenState(BaseModel):
 
 
 class UiState(BaseModel):
+    recent_repositories: list[Path] = Field(default_factory=list[Path])
     screens: dict[str, ScreenState] = Field(default_factory=dict)
     version: Literal[1] = 1
 

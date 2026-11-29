@@ -15,6 +15,7 @@ from gait.core.git.repo import Commit
 from gait.core.sequencer import RunControl, Sequencer
 from gait.core.shorten import shorten_branch
 from gait.core.state import OperationState
+from gait.core.transfer import advance_transfer
 from gait.ui.screens.base import GaitScreen
 from gait.ui.theme import DANGER, OPERATION, PASEO, SHA
 from gait.ui.widgets.chrome import BindingLabels, TitleBar
@@ -96,7 +97,11 @@ class Progress(BindingLabels, GaitScreen):
 
     async def perform(self, resume: bool) -> None:
         try:
-            state = await Sequencer(self.gait.view.repo).advance(self.control, resume=resume)
+            repo = self.gait.view.repo
+            if self.operation.kind == "patch":
+                state = await advance_transfer(repo, self.control)
+            else:
+                state = await Sequencer(repo).advance(self.control, resume=resume)
             self.record(state)
             if state.phase == "conflict":
                 await self.read_conflicts()

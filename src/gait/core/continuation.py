@@ -17,6 +17,7 @@ from gait.core.replay_apply import MERGE_MESSAGE
 from gait.core.replay_worktrees import operation_checkout
 from gait.core.sequencer import Sequencer
 from gait.core.state import OperationState, StateStore, atomic_write
+from gait.core.transfer import advance_transfer, transfer_source
 
 
 class NoOperation(OperationError):
@@ -98,7 +99,7 @@ async def prepare_handoff(repo: Repository, *, now: datetime | None = None) -> t
         if sha:
             merge = state.kind == "merge"
             message = f"Merge branch ‘{state.branch}’ into {state.destination}" if merge else ""
-            draft = await message_defaults(checkout, None if merge else sha, message, state.edits.get(edit_key(state)))
+            draft = await message_defaults(await transfer_source(checkout, state), None if merge else sha, message, state.edits.get(edit_key(state)))
             context = (f"{state.kind.capitalize()} {state.branch} → {state.destination}", f"Pending commit {sha}")
             if state.draft_step != sha or not store.message_path.is_file():
                 content = render_message(draft, context)
@@ -140,7 +141,8 @@ async def continue_operation(repo: Repository) -> ContinueResult:
     sha = pending_sha(state)
     subject = ""
     if sha and state.kind != "merge":
-        subject = (await checkout.log(sha, 1))[0].subject
+        source = await transfer_source(checkout, state)
+        subject = (await source.log(sha, 1))[0].subject
     with store.operation_lock():
         current = store.load_operation()
         if current is None or current.operation_id != state.operation_id or current.index != state.index or current.phase != state.phase:
@@ -154,7 +156,9 @@ async def continue_operation(repo: Repository) -> ContinueResult:
                 store.save_operation(state)
         if state.phase == "conflict":
             await stage_external_resolutions(checkout)
-    if state.adopted:
+    if state.kind == "patch":
+        after = await advance_transfer(repo)
+    elif state.adopted:
         after = await continue_adopted(repo, state)
     else:
         after = await Sequencer(repo).advance(resume=True)

@@ -6,6 +6,7 @@ from pathlib import Path
 from gait.core.conflicts.session import ConflictSession
 from gait.core.git.details import CommitDetails, FileChange, commit_details, commit_patch, parse_numstat
 from gait.core.git.repo import Repository
+from gait.core.transfer import transfer_source
 
 
 @dataclass(frozen=True, slots=True)
@@ -32,6 +33,7 @@ async def review_conflict(session: ConflictSession) -> Review:
         changed = await repo.git.text("diff", "--numstat", "--no-renames", "-z", fork, state.source_head, "--")
         return Review(repo, state.source_head, parse_numstat(changed), base=fork)
     sha = session.step
-    commit = (await repo.log(sha, 1))[0]
-    details = await commit_details(repo, commit)
-    return Review(repo, sha, details.files, details)
+    source = await transfer_source(repo, state)
+    commit = (await source.log(sha, 1))[0]
+    details = await commit_details(source, commit)
+    return Review(source, sha, details.files, details)

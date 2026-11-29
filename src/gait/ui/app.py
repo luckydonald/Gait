@@ -22,15 +22,20 @@ from gait.core.conflicts.review import Review, review_conflict
 from gait.core.conflicts.session import ConflictSession
 from gait.core.continuation import continue_operation, files_digest, operation_repo, prepare_handoff
 from gait.core.git.details import CommitDetails, commit_patch
-from gait.core.git.repo import Commit, Repository
+from gait.core.git.repo import Branch, Commit, Repository
 from gait.core.git.runner import CommandError
 from gait.core.replay_worktrees import operation_checkout
 from gait.core.operation import OperationError, OperationPlan
 from gait.core.sequencer import Sequencer
+from gait.core.editing.excerpt import Scratch
+from gait.core.editing.rename_file import parse_rename, render_rename
+from gait.core.rewrite import initial_messages, pushed_commits
+from gait.core.transfer import push_transfer, start_transfer, transfer_source
 from gait.core.shorten import shorten_branch
-from gait.core.state import CommitEdit, OperationState, StateStore, UiState
+from gait.core.state import CommitEdit, OperationState, StateStore, UiState, atomic_write
 from gait.output.continue_text import handoff
 from gait.ui import editing
+from gait.ui.dialogs.cherry import CherryDialog, CherryRequest
 from gait.ui.dialogs.confirm import ConfirmDialog
 from gait.ui.dialogs.help import HelpDialog
 from gait.ui.dialogs.resume import ResumeAction, ResumeDialog
@@ -41,11 +46,13 @@ from gait.ui.screens.conflict import ConflictOverview
 from gait.ui.screens.cleanup import CleanupScreen
 from gait.ui.screens.dashboard import Dashboard
 from gait.ui.screens.history import CommitList, PatchView
-from gait.ui.screens.editor import EditorWatch
+from gait.ui.screens.editor import EditJob, EditorWatch
 from gait.ui.screens.hunks import HunkView
 from gait.ui.screens.original import OriginalDiff
 from gait.ui.screens.preview import OperationPreview
 from gait.ui.screens.progress import Progress
+from gait.ui.screens.recent import RecentCommits
+from gait.ui.screens.rename import RenameReview
 from gait.ui.screens.repository_view import CheckoutRow, RepositoryView, load_repository_view
 from gait.ui.screens.result import OperationResult
 from gait.ui.screens.setup import OperationSetup, SetupKind
@@ -73,6 +80,7 @@ class GaitApp(App[None]):
         self.request_resolve = resolve
         self.cleanup_branch = cleanup_branch
         self.handoff_pending = False
+        self.transfer_origin: Repository | None = None
 
     @property
     def view(self) -> RepositoryView:
@@ -105,7 +113,8 @@ class GaitApp(App[None]):
             if operation.kind != "merge" and operation.commits:
                 offset = 0 if operation.phase == "paused" else 1
                 progress = f" {min(operation.index + offset, len(operation.commits))}/{len(operation.commits)}"
-            mode = f"{operation.kind.upper()}{progress} {operation.branch} → {operation.destination}"
+            verb = "CHERRY-PICK" if operation.kind == "patch" else operation.kind.upper()
+            mode = f"{verb}{progress} {operation.branch} → {operation.destination}"
         return TitleContext(view.primary, checkout, branch, role, counts, paseo, mode)
 
     def compose(self) -> ComposeResult:
@@ -213,7 +222,18 @@ class GaitApp(App[None]):
 
     async def dashboard_action(self, name: str, row: CheckoutRow | None, *, screen: GaitScreen) -> None:
         if name == "log":
-            await self.show_commits(self.view.main_branch)
+            chosen = row.branch if row else None
+            if chosen is None:
+                chosen = next((candidate for candidate in await self.view.repo.branches() if candidate.name == self.view.main_branch), None)
+            if chosen is None:
+                screen.reason("There are no commits to show.")
+                return
+            await self.show_recent(chosen)
+        elif name == "cherry-pick" and row and row.branch:
+            branch = row.branch
+            commits = await self.view.repo.log(branch.sha, limit=1)
+            if commits:
+                await self.choose_cherry(screen, branch, tuple(commits), cross_repo=False)
         elif name == "rebase" or name == "merge":
             await self.show_setup(name, row, screen)
         elif name == "cleanup" and row and row.branch and not row.branch.remote:
@@ -237,6 +257,91 @@ class GaitApp(App[None]):
             screen.reason("There is no Git operation in progress.")
         else:
             screen.reason("This action is unavailable.")
+
+    async def show_recent(self, branch: Branch, *, replace: bool = False) -> None:
+        repo = self.view.repo
+        branch = Branch(branch.ref, await repo.resolve(branch.ref), branch.upstream)
+        commits = await repo.read_log("-120", "--first-parent", branch.sha)
+        fork = ""
+        if branch.name != self.view.main_branch:
+            result = await repo.git.run("merge-base", branch.sha, self.view.main_branch, check=False)
+            if result.returncode == 0:
+                fork = result.text.strip()
+        screen = RecentCommits(branch, commits, fork)
+        if replace:
+            self.switch_screen(screen)  # pyright: ignore[reportUnknownMemberType]
+        else:
+            self.push_screen(screen)
+
+    async def rename_selected(self, screen: GaitScreen, branch: Branch, commits: tuple[Commit, ...]) -> None:
+        repo = self.view.repo
+        shas = tuple(commit.sha for commit in commits)
+        try:
+            originals, pushed = await asyncio.gather(initial_messages(repo, shas), pushed_commits(repo, shas))
+            await self.edit_rename(screen, branch, originals, originals, pushed)
+        except (RuntimeError, OSError, ValueError) as error:
+            screen.reason(str(error))
+
+    async def edit_rename(
+        self, screen: GaitScreen, branch: Branch, originals: dict[str, str],
+        current: dict[str, str], pushed: dict[str, tuple[str, ...]],
+    ) -> None:
+        repo = self.view.repo
+        scratch = Scratch.create("commit-rename.txt", (StateStore(repo).editor_directory,))
+        try:
+            atomic_write(scratch.path, render_rename(branch.name, current))
+        except BaseException:
+            scratch.close()
+            raise
+
+        async def accept() -> None:
+            edited = parse_rename(scratch.path.read_text(encoding="utf-8"), set(originals))
+            scratch.close()
+
+            def review() -> None:
+                if isinstance(screen, RenameReview):
+                    screen.updated = edited
+                    screen.query_one("#rename-preview", Static).update(screen.summary())
+                else:
+                    self.push_screen(RenameReview(branch, originals, edited, pushed))
+
+            self.call_after_refresh(review)
+
+        await editing.edit(screen, repo, EditJob(repo.root, scratch.path, "Editing selected commit messages", accept, scratch.close, scratch, message=True))
+
+    async def choose_cherry(
+        self, screen: GaitScreen, source: Branch, commits: tuple[Commit, ...], *, cross_repo: bool,
+    ) -> None:
+        if self.active_operation or self.view.adopted:
+            screen.reason("Finish or abort the current operation first.")
+            return
+        repo = self.view.repo
+        branches = await repo.branches()
+        remotes = await repo.remotes() if cross_repo else []
+        dialog = CherryDialog(repo, source, commits, branches, remotes, self.view.main_branch, cross_repo=cross_repo)
+
+        async def apply(request: CherryRequest | None) -> None:
+            if request is None:
+                return
+            if not request.cross_repo:
+                plan = OperationPlan("cherry-pick", source, request.branch, request.commits, request.mode)
+                await self.start_operation(screen, plan, {})
+                return
+            try:
+                state = await start_transfer(
+                    repo, request.repository, source.name, request.branch, request.commits, request.mode,
+                    ask_to_push=request.ask_to_push,
+                )
+                if request.repository.common_dir != repo.common_dir:
+                    self.transfer_origin = repo
+                    await self.refresh_repo(request.repository)
+                    self.store = StateStore(request.repository)
+                self.operation = state
+                self.push_screen(Progress(state, request.commits))
+            except (RuntimeError, OSError, ValueError, CalledProcessError) as error:
+                screen.reason(str(error))
+
+        self.push_screen(dialog, apply)
 
     async def show_setup(self, kind: SetupKind, row: CheckoutRow | None, screen: GaitScreen) -> None:
         if self.active_operation is not None or self.view.adopted is not None:
@@ -273,7 +378,7 @@ class GaitApp(App[None]):
         await editing.preview_message(screen, selection)
 
     async def show_progress(self, state: OperationState, *, replace: bool = False) -> None:
-        repo = self.view.repo
+        repo = await transfer_source(self.view.repo, state)
         slots = asyncio.Semaphore(8)
 
         async def read_commit(sha: str) -> Commit:
@@ -377,6 +482,8 @@ class GaitApp(App[None]):
             self.switch_screen(result)  # pyright: ignore[reportUnknownMemberType]
         else:
             self.push_screen(result)
+        if state and state.kind == "patch" and state.ask_to_push and not (failed or aborted):
+            self.call_after_refresh(self.confirm_push, state)
 
     def confirm_abort(self, callback: Callable[[bool | None], Awaitable[None]]) -> None:
         state = self.active_operation
@@ -411,8 +518,11 @@ class GaitApp(App[None]):
         self.show_operation_result(None, report.message, aborted=True)
 
     async def menu(self, repo: Repository | None = None) -> None:
-        await self.refresh_repo(repo or self.view.repo)
+        origin = self.transfer_origin
+        self.transfer_origin = None
+        await self.refresh_repo(repo or origin or self.view.repo)
         self.store = StateStore(self.view.repo)
+        self.operation = self.store.load_operation()
         while len(self.screen_stack) > 2:
             await self.pop_screen()
 
@@ -425,7 +535,8 @@ class GaitApp(App[None]):
         try:
             state, paths = await prepare_handoff(self.view.repo)
             self.operation = state
-            self.exit_output = handoff(state, paths, StateStore(self.view.repo), self.view.repo.root)
+            target = self.view.repo.root if self.transfer_origin else None
+            self.exit_output = handoff(state, paths, StateStore(self.view.repo), self.view.repo.root, target=target)
             self.exit_message = self.exit_output.plain
             self.persist_ui()
             self.exit()
@@ -448,12 +559,27 @@ class GaitApp(App[None]):
         self.push_screen(CleanupScreen(cleanup))
 
     def confirm_push(self, state: OperationState) -> None:
+        if state.kind == "patch" and state.push_remote:
+            self.push_screen(
+                ConfirmDialog("Push patched branch?", f"Push to {state.destination}?", "Push"),
+                lambda accepted: self.push_patch_confirmed(state, accepted),
+            )
+            return
         ref = state.destination_ref if state.kind != "rebase" or state.fast_forward_destination else state.source_ref
         name = ref.removeprefix("refs/heads/")
         self.push_screen(
             ConfirmDialog("Push branch?", f"Push {name} to its configured upstream?", "Push"),
             lambda accepted: self.push_confirmed(ref, accepted),
         )
+
+    async def push_patch_confirmed(self, state: OperationState, accepted: bool | None) -> None:
+        if not accepted or not isinstance(self.screen, GaitScreen):
+            return
+        try:
+            await push_transfer(self.view.repo, state)
+            self.notify(f"Pushed {state.destination}.")
+        except (OSError, RuntimeError) as error:
+            self.screen.reason(str(error))
 
     async def push_confirmed(self, ref: str, accepted: bool | None) -> None:
         if not accepted or not isinstance(self.screen, GaitScreen):

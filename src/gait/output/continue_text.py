@@ -2,6 +2,7 @@
 
 import json
 import os
+import shlex
 from pathlib import Path
 
 from rich.console import Console
@@ -28,7 +29,7 @@ def describe(state: OperationState) -> str:
     return line
 
 
-def handoff(state: OperationState, paths: tuple[Unresolved, ...], store: StateStore, cwd: Path) -> Text:
+def handoff(state: OperationState, paths: tuple[Unresolved, ...], store: StateStore, cwd: Path, *, target: Path | None = None) -> Text:
     text = Text("gait: paused ")
     text.append(describe(state) + ".\n", style="yellow")
     for index, item in enumerate(paths):
@@ -37,9 +38,10 @@ def handoff(state: OperationState, paths: tuple[Unresolved, ...], store: StateSt
     if state.draft_step:
         text.append(f"  commit msg   {os.path.relpath(store.message_path, cwd)}   (edit to change message/metadata)\n")
     text.append(f"  state        {os.path.relpath(store.operation_path, cwd)}\n\n")
-    text.append("Fix the files with any tool, then run:   gait continue\n")
-    text.append("Back to the interactive resolver:        gait resolve\n")
-    text.append("Give up and restore the backup tag:      gait abort")
+    argument = f" {shlex.quote(str(target))}" if target else ""
+    text.append(f"Fix the files with any tool, then run:   gait continue{argument}\n")
+    text.append(f"Back to the interactive resolver:        gait resolve{argument}\n")
+    text.append(f"Give up and restore the backup tag:      gait abort{argument}")
     return text
 
 

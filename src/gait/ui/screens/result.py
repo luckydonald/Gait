@@ -31,7 +31,12 @@ class OperationResult(BindingLabels, GaitScreen):
         self.aborted = aborted
 
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
-        if action in {"cleanup", "push_result"} and (self.failed or self.aborted or (self.operation and self.operation.adopted)):
+        state = self.operation
+        if action == "cleanup" and state and state.kind in {"patch", "cherry-pick"}:
+            return False
+        if action == "push_result" and state and state.kind == "patch" and not state.push_remote:
+            return False
+        if action in {"cleanup", "push_result"} and (self.failed or self.aborted or (state and state.adopted)):
             return False
         return True
 

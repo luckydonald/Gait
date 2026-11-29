@@ -8,6 +8,7 @@ from gait.core.git.repo import Repository
 from gait.core.operation import OperationError
 from gait.core.sequencer import Sequencer
 from gait.core.state import OperationState
+from gait.core.transfer import abort_transfer
 
 
 @dataclass(frozen=True, slots=True)
@@ -46,7 +47,7 @@ async def abort_operation(repo: Repository) -> AbortReport:
     seq = Sequencer(repo)
     state = seq.store.load_operation()
     if state is not None and state.phase != "completed" and not state.adopted:
-        return AbortReport.from_state(await seq.abort())
+        return AbortReport.from_state(await abort_transfer(repo) if state.kind == "patch" else await seq.abort())
     with seq.store.operation_lock():
         state = seq.store.load_operation()
         if state is not None and state.phase != "completed" and not state.adopted:

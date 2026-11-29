@@ -16,6 +16,7 @@ from gait.core.git.repo import Repository
 from gait.core.operation import OperationError
 from gait.core.replay_apply import MERGE_MESSAGE
 from gait.core.state import CommitEdit, StateStore, atomic_write
+from gait.core.transfer import transfer_source
 from gait.ui.screens.base import GaitScreen
 from gait.ui.screens.browser import FileBrowser
 from gait.ui.screens.conflict import ConflictOverview
@@ -110,7 +111,7 @@ async def conflict_message(screen: ConflictOverview) -> None:
             defaults = await message_defaults(session.repo, None, f"Merge branch ‘{state.branch}’ into {state.destination}", state.edits.get(key))
             context = (f"Merging branch '{state.branch}' into '{state.destination}'",)
         else:
-            defaults = await message_defaults(session.repo, session.step, existing=state.edits.get(key))
+            defaults = await message_defaults(await transfer_source(session.repo, state), session.step, existing=state.edits.get(key))
             context = (f"{state.kind.capitalize()} commit №{state.index + 1} {session.step}", f"from branch '{state.branch}' onto '{state.destination}'")
 
         async def apply(change: CommitEdit) -> None:
