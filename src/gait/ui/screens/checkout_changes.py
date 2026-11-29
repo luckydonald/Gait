@@ -16,6 +16,7 @@ from gait.core.git.inprogress import detect_operation
 from gait.core.git.repo import Repository, StatusEntry
 from gait.core.git.runner import CommandError
 from gait.core.operation import OperationError
+from gait.core.shorten import shortest_path
 from gait.ui.dialogs.confirm import ConfirmDialog
 from gait.ui.screens.base import BACK, GaitScreen, ListScreen
 from gait.ui.screens.browser import TreeEntry, build_tree_rows
@@ -55,7 +56,7 @@ class CheckoutChanges(BindingLabels, ListScreen):
         return self.paths.get(self.saved.selection or "")
 
     def contents(self) -> ComposeResult:
-        yield Static(f" {self.description} has uncommitted changes\n {self.repo.root}", markup=False)
+        yield Static(f" {self.description} has uncommitted changes\n {shortest_path(self.repo.root)}", markup=False)
         yield Static(id="checkout-changes-location", markup=False)
         yield SelectList(self.saved, id="checkout-changes-files")
 

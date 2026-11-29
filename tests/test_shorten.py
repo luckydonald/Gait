@@ -1,6 +1,10 @@
 """Check path label width and role preservation."""
 
-from gait.core.shorten import cell_width, shorten_branch, shorten_role, shorten_worktree
+from pathlib import Path
+
+import pytest
+
+from gait.core.shorten import cell_width, shorten_branch, shorten_role, shorten_worktree, shortest_path
 
 
 def test_shorten_branch_and_backup() -> None:
@@ -14,3 +18,13 @@ def test_shorten_branch_and_backup() -> None:
 def test_shorten_roles_and_worktrees() -> None:
     assert shorten_role("feature/polls", "branch", 16).endswith(" (branch)")
     assert shorten_worktree("⌂ worktree DTB-polls", 11) == "⌂ DTB-polls"
+
+
+def test_shortest_path_compares_all_display_forms(monkeypatch: pytest.MonkeyPatch) -> None:
+    home = Path("/Users/test-user")
+    monkeypatch.setattr(Path, "home", lambda: home)
+    base = home / "projects/gait/checkout"
+    assert shortest_path(base / "file", base) == "file"
+    assert shortest_path(Path("/tmp/repo"), base) == "/tmp/repo"
+    assert shortest_path(home / "repo", base) == "~/repo"
+    assert shortest_path(home) == "~/"

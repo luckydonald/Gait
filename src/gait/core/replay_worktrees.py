@@ -5,12 +5,13 @@ from pathlib import Path
 from gait.core.git.inprogress import detect_operation
 from gait.core.git.repo import Repository, Worktree
 from gait.core.operation import OperationError
+from gait.core.shorten import shortest_path
 from gait.core.state import OperationState
 
 
 class DirtyCheckout(OperationError):
     def __init__(self, repo: Repository, description: str) -> None:
-        super().__init__(f"{description} has uncommitted changes at {repo.root}.")
+        super().__init__(f"{description} has uncommitted changes at {shortest_path(repo.root)}.")
         self.repo = repo
         self.description = description
 
@@ -134,7 +135,7 @@ async def restore_checkout(repo: Repository, state: OperationState, *, preserve_
     if current != original:
         assigned = await checkout_for(repo, state.checkout_ref)
         if assigned is not None:
-            raise OperationError(f"The replay branch is now checked out at {assigned.path}.")
+            raise OperationError(f"The replay branch is now checked out at {shortest_path(assigned.path)}.")
         await move_ref(repo, state.checkout_ref, current, original)
     if checkout is None:
         return

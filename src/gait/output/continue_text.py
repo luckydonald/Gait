@@ -1,7 +1,6 @@
 """S17, S18 and S19 console text and colors."""
 
 import json
-import os
 import shlex
 from pathlib import Path
 
@@ -9,6 +8,7 @@ from rich.console import Console
 from rich.text import Text
 
 from gait.core.continuation import ContinueResult, Unresolved, pending_sha
+from gait.core.shorten import shortest_path
 from gait.core.state import OperationState, StateStore
 
 
@@ -36,8 +36,8 @@ def handoff(state: OperationState, paths: tuple[Unresolved, ...], store: StateSt
         count = f"{item.hunks} {'hunk' if item.hunks == 1 else 'hunks'}" if item.hunks else "unmerged"
         text.append(f"  {'unresolved' if index == 0 else '':<12} {item.path.as_posix():<25} {count}\n", style="red")
     if state.draft_step:
-        text.append(f"  commit msg   {os.path.relpath(store.message_path, cwd)}   (edit to change message/metadata)\n")
-    text.append(f"  state        {os.path.relpath(store.operation_path, cwd)}\n\n")
+        text.append(f"  commit msg   {shortest_path(store.message_path, cwd)}   (edit to change message/metadata)\n")
+    text.append(f"  state        {shortest_path(store.operation_path, cwd)}\n\n")
     argument = f" {shlex.quote(str(target))}" if target else ""
     text.append(f"Fix the files with any tool, then run:   gait continue{argument}\n")
     text.append(f"Back to the interactive resolver:        gait resolve{argument}\n")

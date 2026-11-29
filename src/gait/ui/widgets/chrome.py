@@ -9,7 +9,7 @@ from textual import events
 from textual.screen import Screen
 from textual.widgets import Static
 
-from gait.core.shorten import cell_width, shorten_role, shorten_worktree, take_cells
+from gait.core.shorten import cell_width, shorten_role, shorten_worktree, shortest_path, take_cells
 from gait.ui.theme import BRANCH, MAIN, OPERATION, PASEO
 
 
@@ -24,11 +24,8 @@ class TitleContext:
     operation: str = ""
 
     def render(self, width: int) -> Text:
-        path = self.path
-        home = Path.home()
-        if path.is_relative_to(home):
-            path = Path("~") / path.relative_to(home)
-        repo = str(path)
+        repo = shortest_path(self.path)
+        path = Path(repo)
         checkout = self.checkout
         branch = f"⎇ {self.branch} ({self.role})" if self.branch and self.role else self.branch
         paseo = self.paseo
@@ -46,7 +43,7 @@ class TitleContext:
             counts = ""
         if total_width() > width:
             tail = "/".join(path.parts[-2:])
-            repo = f"~/…/{tail}" if path.parts[0] == "~" else f"…/{tail}"
+            repo = f"~/…/{tail}" if repo.startswith("~/") else f"…/{tail}"
         if total_width() > width and self.role:
             budget = max(cell_width(self.role) + 4, cell_width(branch) - total_width() + width - 2)
             branch = "⎇ " + shorten_role(self.branch, self.role, budget)

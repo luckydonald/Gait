@@ -11,6 +11,7 @@ from gait.core.git.repo import Branch, Repository, Worktree
 from gait.core.operation import OperationError
 from gait.core.paseo import Paseo, PaseoOverview, Workspace
 from gait.core.replay_worktrees import checkout_for, operation_checkout
+from gait.core.shorten import shortest_path
 from gait.core.state import OperationState, StateStore
 
 type CleanupAction = Literal["archive", "remove worktree", "delete branch", "remove state"]
@@ -117,7 +118,7 @@ class Cleanup:
                 await self.repo.git.run("worktree", "remove", *flags, "--", str(assigned.path))
                 return True
             if assigned is not None:
-                raise OperationError(f"Remove the checkout at {assigned.path} before deleting the branch.")
+                raise OperationError(f"Remove the checkout at {shortest_path(assigned.path)} before deleting the branch.")
             await self.repo.git.run("update-ref", "-d", self.branch.ref, self.branch.sha)
             return True
 

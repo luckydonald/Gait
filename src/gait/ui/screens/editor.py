@@ -14,6 +14,7 @@ from textual.widgets import Static
 
 from gait.core.editing.editor import Editor, launch_detached, watch_paths
 from gait.core.editing.excerpt import Excerpt, Scratch
+from gait.core.shorten import shortest_path
 from gait.ui.dialogs.confirm import ConfirmDialog
 from gait.ui.screens.base import GaitScreen
 from gait.ui.theme import OPERATION, PASEO
@@ -85,9 +86,9 @@ class EditorWatch(GaitScreen):
         excerpt = job.excerpt
         label = "commit msg" if job.message else "excerpt" if excerpt else "file"
         text = Text(f" {job.heading}\n\n   editor   {self.editor.name}  (watching file for changes)\n   {label:<10}")
-        text.append(display_editor_path(job.path), style="bold")
+        text.append(shortest_path(job.path), style="bold")
         if job.scratch and job.scratch.links:
-            text.append("\n   links    " + "\n            ".join(display_editor_path(link) for link in job.scratch.links))
+            text.append("\n   links    " + "\n            ".join(shortest_path(link) for link in job.scratch.links))
         text.append(f"\n\n   ● {'synced' if self.saves else 'watching'}   {self.saves} save(s)", style=PASEO)
         if excerpt:
             text.append("\n   conflict markers left in excerpt: ")
@@ -158,11 +159,6 @@ class EditorPreview(GaitScreen):
         self.message = message
 
     def contents(self) -> ComposeResult:
-        yield Static(f" {'Commit message' if self.message else 'Excerpt'}   {display_editor_path(self.file_path)}", markup=False)
+        yield Static(f" {'Commit message' if self.message else 'Excerpt'}   {shortest_path(self.file_path)}", markup=False)
         with VerticalScroll(id="viewport"):
             yield Static(self.content, markup=False)
-
-
-def display_editor_path(path: Path) -> str:
-    home = Path.home()
-    return str(Path("~") / path.relative_to(home)) if path.is_relative_to(home) else str(path)

@@ -20,6 +20,7 @@ from gait.core.replay_worktrees import (
     restore_checkout,
     restore_destination,
 )
+from gait.core.shorten import shortest_path
 from gait.core.state import CommitEdit, OperationState, StateStore
 
 
@@ -176,7 +177,7 @@ class Sequencer:
         old = state.source_head if state.kind == "rebase" else state.destination_head
         assigned = await checkout_for(self.repo, state.checkout_ref)
         if assigned is not None and assigned.path != state.worktree:
-            raise OperationError(f"The replay branch is now checked out at {assigned.path}.")
+            raise OperationError(f"The replay branch is now checked out at {shortest_path(assigned.path)}.")
         if state.push_remote:
             # Keep the rebased tip reachable for the push after removing the temporary worktree.
             await create_backup_tag(self.repo, state.result_head)

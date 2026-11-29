@@ -15,6 +15,7 @@ from gait.core.conflicts.review import Review
 from gait.core.conflicts.session import ConflictFile, ConflictSession
 from gait.core.git.details import FileChange
 from gait.core.git.repo import Repository
+from gait.core.shorten import shortest_path
 from gait.ui.screens.base import BACK, ListScreen
 from gait.ui.screens.dashboard import column
 from gait.ui.screens.source import SourceView
@@ -168,10 +169,7 @@ class FileBrowser(BindingLabels, ListScreen):
         output = await self.shown_repo.git.text("ls-files", "-z", "--cached", "--others", "--exclude-standard")
         entries = build_tree_rows((Path(name) for name in output.split("\0") if name), self.directory)
         path = self.shown_repo.root / self.directory
-        try:
-            display = Path("~") / path.relative_to(Path.home())
-        except ValueError:
-            display = path
+        display = shortest_path(path).rstrip("/")
         self.query_one("#browser-directory", Static).update(f" {display}/\n")
         for entry in entries:
             if entry.label == "..":

@@ -1,6 +1,5 @@
 """S25 selective cleanup after a successful Git operation."""
 
-import os
 from typing import ClassVar
 
 from rich.text import Text
@@ -9,6 +8,7 @@ from textual.binding import Binding, BindingType
 from textual.widgets import Static
 
 from gait.core.cleanup import Cleanup
+from gait.core.shorten import shortest_path
 from gait.ui.dialogs.confirm import ConfirmDialog
 from gait.ui.screens.base import GaitScreen
 from gait.ui.theme import BRANCH, DANGER, MAIN, PASEO
@@ -54,7 +54,7 @@ class CleanupScreen(BindingLabels, GaitScreen):
             marker = "•" if index == self.index else "✓" if result == "done" else " "
             heading = step.heading
             if self.cleanup.worktree and step.action == "remove worktree":
-                heading = "Remove Git worktree " + os.path.relpath(self.cleanup.worktree.path, self.cleanup.repo.root)
+                heading = "Remove Git worktree " + shortest_path(self.cleanup.worktree.path, self.cleanup.repo.root)
             details = step.details
             style = "bold" if index == self.index else "dim" if result == "skipped" else PASEO if result == "done" else ""
             if self.cleanup.may_remove_checkout(step.action) and self.dirty and not result:

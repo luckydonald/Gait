@@ -1,7 +1,5 @@
 """S01 dashboard and its two independently navigable panes."""
 
-import os
-from pathlib import Path
 from typing import ClassVar
 
 from rich.text import Text
@@ -13,7 +11,7 @@ from textual.widgets import Static
 
 from gait.core.git.repo import Commit
 from gait.core.git.runner import CommandError
-from gait.core.shorten import cell_width, shorten_branch, take_cells
+from gait.core.shorten import cell_width, shorten_branch, shortest_path, take_cells
 from gait.ui.screens.base import ListScreen
 from gait.ui.screens.repository_view import CheckoutRow
 from gait.ui.theme import BRANCH, DANGER, MAIN, SHA
@@ -34,10 +32,6 @@ def counts_text(row: CheckoutRow, main: str) -> str:
     if row.branch and row.branch.remote:
         return "remote"
     return "–"
-
-
-def relative_path(path: Path, base: Path) -> str:
-    return os.path.relpath(path, base)
 
 
 def commit_label(commit: Commit, *, full: bool = False) -> Text:
@@ -192,7 +186,7 @@ class Dashboard(BindingLabels, ListScreen):
         label = column(shorten_branch(row.name, 16), 17, MAIN if row.name == view.main_branch else BRANCH)
         label.append_text(column(counts_text(row, view.main_branch), 10))
         label.append("✗ " if row.status and row.status.dirty else "  ", style=DANGER)
-        label.append(relative_path(row.worktree.path, view.primary) if row.worktree else "–")
+        label.append(shortest_path(row.worktree.path, view.primary) if row.worktree else "–")
         return label
 
     async def selection_changed(self) -> None:

@@ -1,5 +1,7 @@
 """Compact labels for worktrees, branches, and backup tags."""
 
+from os.path import relpath
+from pathlib import Path
 from unicodedata import category, east_asian_width
 
 
@@ -8,6 +10,16 @@ def cell_width(text: str) -> int:
         0 if category(char) in {"Mn", "Me", "Cf"} else 2 if east_asian_width(char) in {"W", "F"} else 1
         for char in text
     )
+
+
+def shortest_path(path: Path, base: Path | None = None) -> str:
+    candidates = [relpath(path, base)] if base is not None else []
+    candidates.append(str(path))
+    home = Path.home()
+    if path.is_relative_to(home):
+        relative = path.relative_to(home)
+        candidates.append("~/" if relative == Path() else f"~/{relative}")
+    return min(candidates, key=cell_width)
 
 
 def take_cells(text: str, limit: int) -> str:

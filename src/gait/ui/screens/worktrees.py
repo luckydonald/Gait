@@ -8,8 +8,9 @@ from textual.app import ComposeResult
 from textual.binding import Binding, BindingType
 from textual.widgets import Static
 
+from gait.core.shorten import shortest_path
 from gait.ui.screens.base import BACK, ListScreen
-from gait.ui.screens.dashboard import column, counts_text, relative_path
+from gait.ui.screens.dashboard import column, counts_text
 from gait.ui.screens.repository_view import CheckoutRow
 from gait.ui.theme import BRANCH, DANGER, MAIN, OPERATION, SHA
 from gait.ui.widgets.select_list import Row, SelectList
@@ -57,7 +58,7 @@ class Worktrees(ListScreen):
         states = self.agent_counts(row)
         agents = ", ".join(f"{count} {state}" for state, count in states.items()) or "–"
         result = self.fields(
-            row.name, relative_path(row.worktree.path, view.primary) if row.worktree else "–",
+            row.name, shortest_path(row.worktree.path, view.primary) if row.worktree else "–",
             counts_text(row, view.main_branch), "✗ dirty" if dirty else "clean" if row.status else "–",
             row.workspace.title if row.workspace else "–", agents,
             main=row.name == view.main_branch, dirty=dirty, remote=bool(row.branch and row.branch.remote),
