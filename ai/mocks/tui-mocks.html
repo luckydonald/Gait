@@ -76,7 +76,7 @@
     .jump select { display: block; width: 100%; margin-top: .25rem; }
 
     .screen { margin: 0 0 2rem; }
-    .screen-id { font: 600 .83rem var(--mono); color: var(--accent); margin-right: .65rem; }
+    .screen-id { font: 600 .83rem var(--mono); color: var(--accent); margin-right: .35rem; }
     .screen p { margin: .25rem 0 .65rem; }
 
     .terminal-scroll {
@@ -107,11 +107,13 @@
       justify-self: center;
       background: var(--terminal-bg);
     }
-    .terminal-footer { display: block; }
+    .terminal-footer { display: block; margin-top: .55em; }
+    .terminal-footer[data-color] { background: #444; }
+    .terminal-path { color: inherit; text-decoration: underline dotted; }
 
     .key-chips { display: flex; flex-wrap: wrap; gap: .4rem; margin: .8rem 0 0; }
     .key-chips button { background: var(--panel); font-size: .85rem; }
-    kbd { color: var(--accent); margin-right: .45rem; }
+    kbd { background: #fff; color: #171717; padding: .05em .25em; border-radius: .15em; margin-right: .45rem; }
 
     @media (max-width: 650px) {
       .toolbar { gap: .7rem; }
@@ -154,66 +156,59 @@
   <main id="screens"></main>
   <noscript>This viewer requires JavaScript to render the terminal mocks.</noscript>
 <script type="text/x-ansi" data-id="S00" data-title="Common chrome" data-description="The shared title bar, reason banner and keyboard footer." data-keys="enter:S01">
-\e[38;5;238;47;7m \e[0;1;38;5;238;47;7mGait\e[0;38;5;238;47;7m  ~/…/Python/DockerTgBot  \e[0;1;38;5;238;47;7m⌂ worktree DTB-polls\e[0;38;5;238;47;7m  ⎇ \e[0;38;5;238;45;7mfeature/polls (branch)\e[0;38;5;238;47;7m  paseo polls \e[0;32;47;7m✓\e[0;38;5;238;47;7m    ? help\e[0m
-────────────────────────────────────────────────────────────────────────────────────────────────────
+\e[48;5;238;37m \e[0;1;48;5;238;37mGait\e[0;48;5;238;37m  ~/…/Python/DockerTgBot  \e[0;1;48;5;238;37m⌂ worktree DTB-polls\e[0;48;5;238;37m  ⎇ \e[0;48;5;238;35mfeature/polls (branch)\e[0;48;5;238;37m  \e[32mpaseo polls ✓\e[37m        \e[0m
 
                                        …screen body…
 
-────────────────────────────────────────────────────────────────────────────────────────────────────
+@footer
 \e[97;41m ! red banner for impossible choices, only when needed                                              \e[0m
- ↑↓ move   ⏎ open   space select   esc back   q quit
+ ↑↓ move   ⏎ open   ␣ select   esc back   q quit   ? help
 </script>
 
 <script type="text/x-ansi" data-id="S01" data-title="Dashboard" data-description="Start an operation or resume a paused rebase." data-keys="r:S03 m:S03-merge b:S04 l:S20 w:S02 f:S23 p:S24 enter:S01a c:S05-paused A:S28 q:S29">
-\e[38;5;238;47;7m \e[0;1;38;5;238;47;7mGait\e[0;38;5;238;47;7m  ~/…/Python/DockerTgBot  ⌂ main checkout  ⎇ \e[0;38;5;238;44;7mdeploy4 (main)\e[0;38;5;238;47;7m  ↑0 ↓3 origin  paseo \e[0;32;47;7m✓\e[0;38;5;238;47;7m      ? help \e[0m
-────────────────────────────────────────────────────────────────────────────────────────────────────
-\e[30;43m ! Unfinished rebase: \e[0;35;43mfeature/polls\e[0;30;43m onto \e[0;34;43mdeploy4\e[0;30;43m, stopped at 3/4 (\e[0;33;43mabc123de\e[0;30;43m).   c continue   A abort \e[0m
-────────────────────────────────────────────────────────────────────────────────────────────────────
+\e[48;5;238;37m \e[1mGait\e[22m  ~/…/Python/DockerTgBot  ⌂ main checkout  ⎇ \e[34mdeploy4 (main)\e[37m  ↑0 ↓3 origin  \e[32mpaseo ✓\e[37m             \e[0m
+\e[30;43m ! Unfinished rebase: \e[35;48;5;16mfeature/polls\e[30;43m onto \e[34;48;5;16mdeploy4\e[30;43m, stopped at 3/4 (\e[33;48;5;16mabc123de\e[30;43m).   c continue   A abort \e[0m
  Worktrees / workspaces                         │ Recent commits on \e[34mdeploy4\e[0m
-\e[48;5;24m • \e[0;34;48;5;24mdeploy4\e[0;48;5;24m          (main)    .                 │  \e[0;33;48;5;24m9f8e7d\e[0;48;5;24m  11-27  [bot] Fixed /start for groups.    \e[0m
+\e[48;5;24m • \e[0;34;48;5;24mdeploy4\e[0;48;5;24m          (main)    .                 \e[0m│  \e[0;33m9f8e7d\e[0m  11-27  [bot] Fixed /start for groups.    \e[0m
    \e[35mfeature/polls\e[0m    ↑4 ↓3     ../DTB-polls      │  \e[33m1a2b3c\e[0m  11-26  ai: updated prompt
    \e[35mfix/login\e[0m        ↑1 ↓0  \e[31m✗\e[0m  ../DTB-login      │  \e[33m7c7c7c\e[0m  11-26  [base] mcp: Updated bugsink.
    \e[35mbase/base\e[0m        remote    –                 │  …
                                                 │
                                                 │
-────────────────────────────────────────────────────────────────────────────────────────────────────
+@footer
  r rebase+ff into main   m merge into main   b \e[35mbase/base\e[0m   l commits   w worktrees & workspaces
  f fetch --all   p pull   ↑↓ move   ←→/tab switch pane   ⏎ open   ? help   q quit
 </script>
 
 <script type="text/x-ansi" data-id="S01-adopted" data-title="Dashboard · adopt a Git operation" data-description="Resume a rebase that started outside Gait." data-keys="c:S06-adopted A:S28 r:S03 m:S03-merge b:S04 l:S20 w:S02 f:S23 p:S24 enter:S01a q:S29">
-\e[38;5;238;47;7m \e[0;1;38;5;238;47;7mGait\e[0;38;5;238;47;7m  ~/…/Python/DockerTgBot  ⌂ main checkout  ⎇ \e[0;38;5;238;44;7mdeploy4 (main)\e[0;38;5;238;47;7m  ↑0 ↓3 origin  paseo \e[0;32;47;7m✓\e[0;38;5;238;47;7m      ? help \e[0m
-────────────────────────────────────────────────────────────────────────────────────────────────────
+\e[48;5;238;37m \e[1mGait\e[22m  ~/…/Python/DockerTgBot  ⌂ main checkout  ⎇ \e[34mdeploy4 (main)\e[37m  ↑0 ↓3 origin  \e[32mpaseo ✓\e[37m             \e[0m
 \e[30;43m ! git rebase in progress (not started by Gait), 2 conflicting files.   c resolve in Gait   A abort \e[0m
-────────────────────────────────────────────────────────────────────────────────────────────────────
  Worktrees / workspaces                         │ Recent commits on \e[34mdeploy4\e[0m
-\e[48;5;24m • \e[0;34;48;5;24mdeploy4\e[0;48;5;24m          (main)    .                 │  \e[0;33;48;5;24m9f8e7d\e[0;48;5;24m  11-27  [bot] Fixed /start for groups.    \e[0m
+\e[48;5;24m • \e[0;34;48;5;24mdeploy4\e[0;48;5;24m          (main)    .                 \e[0m│  \e[0;33m9f8e7d\e[0m  11-27  [bot] Fixed /start for groups.    \e[0m
    \e[35mfeature/polls\e[0m    ↑4 ↓3     ../DTB-polls      │  \e[33m1a2b3c\e[0m  11-26  ai: updated prompt
    \e[35mfix/login\e[0m        ↑1 ↓0  \e[31m✗\e[0m  ../DTB-login      │  \e[33m7c7c7c\e[0m  11-26  [base] mcp: Updated bugsink.
    \e[35mbase/base\e[0m        remote    –                 │  …
                                                 │
                                                 │
-────────────────────────────────────────────────────────────────────────────────────────────────────
+@footer
  r rebase+ff into main   m merge into main   b \e[35mbase/base\e[0m   l commits   w worktrees & workspaces
  f fetch --all   p pull   ↑↓ move   ←→/tab switch pane   ⏎ open   ? help   q quit
 </script>
 
 <script type="text/x-ansi" data-id="S01a" data-title="Commits fullscreen" data-description="Open the dashboard’s commits pane as a full-screen list." data-keys="enter:S01a-detail">
-\e[38;5;238;47;7m \e[0;1;38;5;238;47;7mGait\e[0;38;5;238;47;7m  ~/…/Python/DockerTgBot  ⌂ main checkout  ⎇ \e[0;38;5;238;44;7mdeploy4 (main)\e[0;38;5;238;47;7m                            ? help  \e[0m
-────────────────────────────────────────────────────────────────────────────────────────────────────
+\e[48;5;238;37m \e[0;1;48;5;238;37mGait\e[0;48;5;238;37m  ~/…/Python/DockerTgBot  ⌂ main checkout  ⎇ \e[0;48;5;238;34mdeploy4 (main)\e[0;48;5;238;37m                                    \e[0m
  Commits on \e[34mdeploy4\e[0m
 
 \e[48;5;24m • \e[0;33;48;5;24m9f8e7d\e[0;48;5;24m  11-27 09:12  Lucky Lucy   [bot] Fixed /start for groups.                                 \e[0m
    \e[33m1a2b3c\e[0m  11-26 22:40  Lucky Lucy   ai: updated prompt
    \e[33m7c7c7c\e[0m  11-26 18:03  Lucky Lucy   [base] mcp: Updated bugsink.
    …
-────────────────────────────────────────────────────────────────────────────────────────────────────
- ↑↓ move   ⏎ commit details   / filter   esc back
+@footer
+ ↑↓ move   ⏎ commit details   / filter   esc back   ? help
 </script>
 
 <script type="text/x-ansi" data-id="S01a-detail" data-title="Commit details" data-description="Inspect the selected commit and open its changed files." data-keys="enter:S08-commit d:S07">
-\e[38;5;238;47;7m \e[0;1;38;5;238;47;7mGait\e[0;38;5;238;47;7m  ~/…/Python/DockerTgBot  ⌂ main checkout  ⎇ \e[0;38;5;238;44;7mdeploy4 (main)\e[0;38;5;238;47;7m                            ? help  \e[0m
-────────────────────────────────────────────────────────────────────────────────────────────────────
+\e[48;5;238;37m \e[0;1;48;5;238;37mGait\e[0;48;5;238;37m  ~/…/Python/DockerTgBot  ⌂ main checkout  ⎇ \e[0;48;5;238;34mdeploy4 (main)\e[0;48;5;238;37m                                    \e[0m
  \e[33m9f8e7d1c\e[0m   [bot] Fixed /start for groups.
  Lucky Lucy · 2026-11-27 09:12 CET · parent \e[33m1a2b3c\e[0m
 
@@ -221,13 +216,12 @@
 
    bot/handlers/start.py      +6 −2
    tests/test_start.py        +14
-────────────────────────────────────────────────────────────────────────────────────────────────────
- ⏎ changed files (S08)   d whole diff (S07)   esc back
+@footer
+ ⏎ changed files   d whole diff   esc back   ? help
 </script>
 
 <script type="text/x-ansi" data-id="S02" data-title="Worktrees &amp; Paseo workspaces" data-description="Review checkouts and their workspace activity." data-keys="r:S03 m:S03-merge P:S22 x:S25 enter:S01a">
-\e[38;5;238;47;7m \e[0;1;38;5;238;47;7mGait\e[0;38;5;238;47;7m  ~/…/Python/DockerTgBot  ⌂ main checkout  ⎇ \e[0;38;5;238;44;7mdeploy4 (main)\e[0;38;5;238;47;7m  paseo \e[0;32;47;7m✓\e[0;38;5;238;47;7m                   ? help  \e[0m
-────────────────────────────────────────────────────────────────────────────────────────────────────
+\e[48;5;238;37m \e[0;1;48;5;238;37mGait\e[0;48;5;238;37m  ~/…/Python/DockerTgBot  ⌂ main checkout  ⎇ \e[0;48;5;238;34mdeploy4 (main)\e[0;48;5;238;37m  \e[32mpaseo ✓\e[37m                           \e[0m
  Worktrees & workspaces
 
    branch          path              vs \e[34mdeploy4\e[0m  state    paseo workspace       agents
@@ -239,52 +233,44 @@
  \e[35mfeature/polls\e[0m
    last commit  \e[33mfeed42\e[0m  11-28 20:31  ai: updated prompt
    paseo        workspace "polls", created 11-27, 2 agents running
-────────────────────────────────────────────────────────────────────────────────────────────────────
- ↑↓ move   r rebase+ff   m merge   P cherry-pick from   x cleanup   ⏎ commits   esc back
+@footer
+ ↑↓ move   r rebase+ff   m merge   P cherry-pick from   x cleanup   ⏎ commits   esc back   ? help
 </script>
 
-<script type="text/x-ansi" data-id="S03" data-title="Operation setup · rebase" data-description="Review backup, rebase, fast-forward and cleanup steps." data-keys="enter:S05a tab:S03-merge f:S23">
-\e[38;5;238;47;7m \e[0;1;38;5;238;47;7mGait\e[0;38;5;238;47;7m  ~/…/Python/DockerTgBot  ⌂ main checkout  ⎇ \e[0;38;5;238;44;7mdeploy4 (main)\e[0;38;5;238;47;7m  paseo \e[0;32;47;7m✓\e[0;38;5;238;47;7m                   ? help  \e[0m
-────────────────────────────────────────────────────────────────────────────────────────────────────
- Rebase + fast-forward                                                       tab: switch to Merge
-
-\e[48;5;24m   Branch to merge (branch)    • \e[0;35;48;5;24mfeature/polls\e[0;48;5;24m          ⏎ change                                    \e[0m
-   Main branch (main)            \e[34mdeploy4\e[0m                ⏎ change   detected: \e[34mdeploy4\e[0m › mane › main
-   Target tip                    \e[34mdeploy4\e[0m @ \e[33m9f8e7d\e[0m   ! 3 behind \e[34morigin/deploy4\e[0m   f fetch & pull first
-
- Steps
-   1  Backup tag     bak/\e[33mfeed42e1\e[0m…  via \e[37;48;5;16mscripts/tag_backup.py\e[0m
-   2  Rebase         4 commits of \e[35mfeature/polls\e[0m onto \e[34mdeploy4\e[0m
-                     ai/prompt.md: auto-resolve (\e[34mdeploy4\e[0m version + appended prompts)
-   3  Fast-forward   move \e[34mdeploy4\e[0m to the rebased \e[35mfeature/polls\e[0m tip (ff-only, nothing dropped)
-   4  Cleanup        asks per step (S25)
-
- On conflicts   (•) direct editor in Gait     ( ) exit, fix, `\e[37;48;5;16mgait continue\e[0m`
-
-\e[33m ! paseo workspace "polls" has 2 running agents.                                                    \e[0m
-────────────────────────────────────────────────────────────────────────────────────────────────────
- ⏎ preview commits (S05a)   tab rebase/merge   ←→ conflict mode   f fetch   esc cancel
+<script type="text/x-ansi" data-id="S03" data-title="Operation setup · rebase" data-description="Review backup, rebase, fast-forward and cleanup steps." data-keys="enter:S05a s:S05a tab:S03-merge f:S23">
+\e[48;5;238;37m \e[0;1;48;5;238;37mGait\e[0;48;5;238;37m  ~/…/Python/DockerTgBot  ⌂ main checkout  ⎇ \e[0;48;5;238;34mdeploy4 (main)\e[0;48;5;238;37m  \e[32mpaseo ✓\e[37m                           \e[0m
+ Rebase + fast-forward{{split}}│ Steps preview
+{{split}}│
+ {{0}} Branch to merge  {{source}}{{split}}│ 1  Backup tag  bak/\e[33mfeed42e1\e[0m…
+ {{1}} {{main-label}} {{main}}{{split}}│ 2  Rebase 4 commits onto main
+   Target tip       {{tip}}{{split}}│    ai/prompt.md auto-resolves
+   ! Target is behind its remote{{split}}│ 3  Fast-forward main (ff-only)
+{{split}}│ 4  Cleanup, one action at a time
+ On conflicts{{split}}│
+   {{conflict-mode}}{{split}}│
+ {{2}} ➤ Start rebase{{split}}│
+{{split}}│
+\e[33m ! 2 agents running in workspace "polls"                                                            \e[0m{{split}}│
+@footer
+ ↑↓ move   ⏎ {{primary}}   s start   tab rebase/merge   ←→ conflict mode   f fetch   esc cancel   ? help
 </script>
 
-<script type="text/x-ansi" data-id="S03-merge" data-title="Operation setup · merge" data-description="Review the merge plan with its single merge commit." data-keys="enter:S05a-merge tab:S03 f:S23">
-\e[38;5;238;47;7m \e[0;1;38;5;238;47;7mGait\e[0;38;5;238;47;7m  ~/…/Python/DockerTgBot  ⌂ main checkout  ⎇ \e[0;38;5;238;44;7mdeploy4 (main)\e[0;38;5;238;47;7m  paseo \e[0;32;47;7m✓\e[0;38;5;238;47;7m                   ? help  \e[0m
-────────────────────────────────────────────────────────────────────────────────────────────────────
- Merge                                                       tab: switch to Rebase + FF
-
-\e[48;5;24m   Branch to merge (branch)    • \e[0;35;48;5;24mfeature/polls\e[0;48;5;24m          ⏎ change                                    \e[0m
-   Main branch (main)            \e[34mdeploy4\e[0m                ⏎ change   detected: \e[34mdeploy4\e[0m › mane › main
-   Target tip                    \e[34mdeploy4\e[0m @ \e[33m9f8e7d\e[0m   ! 3 behind \e[34morigin/deploy4\e[0m   f fetch & pull first
-
- Steps
-   1  Backup tag     bak/\e[33mfeed42e1\e[0m…  via \e[37;48;5;16mscripts/tag_backup.py\e[0m
-   2  Merge          \e[35mfeature/polls\e[0m into \e[34mdeploy4\e[0m (one merge commit, ai/prompt.md auto-resolve)
-   3  Cleanup        asks per step (S25)
-
- On conflicts   (•) direct editor in Gait     ( ) exit, fix, `\e[37;48;5;16mgait continue\e[0m`
-
-\e[33m ! paseo workspace "polls" has 2 running agents.                                                    \e[0m
-────────────────────────────────────────────────────────────────────────────────────────────────────
- ⏎ preview commits (S05a)   tab rebase/merge   ←→ conflict mode   f fetch   esc cancel
+<script type="text/x-ansi" data-id="S03-merge" data-title="Operation setup · merge" data-description="Review the merge plan with its single merge commit." data-keys="enter:S05a-merge s:S05a-merge tab:S03 f:S23">
+\e[48;5;238;37m \e[0;1;48;5;238;37mGait\e[0;48;5;238;37m  ~/…/Python/DockerTgBot  ⌂ main checkout  ⎇ \e[0;48;5;238;34mdeploy4 (main)\e[0;48;5;238;37m  \e[32mpaseo ✓\e[37m                           \e[0m
+ Merge{{split}}│ Steps preview
+{{split}}│
+ {{0}} Branch to merge  {{source}}{{split}}│ 1  Backup tag  bak/\e[33mfeed42e1\e[0m…
+ {{1}} {{main-label}} {{main}}{{split}}│ 2  Merge the branch into main
+   Target tip       {{tip}}{{split}}│    ai/prompt.md auto-resolves
+   ! Target is behind its remote{{split}}│ 3  Cleanup, one action at a time
+{{split}}│
+ On conflicts{{split}}│
+   {{conflict-mode}}{{split}}│
+ {{2}} ➤ Start merge{{split}}│
+{{split}}│
+\e[33m ! 2 agents running in workspace "polls"                                                            \e[0m{{split}}│
+@footer
+ ↑↓ move   ⏎ {{primary}}   s start   tab rebase/merge   ←→ conflict mode   f fetch   esc cancel   ? help
 </script>
 
 <script type="text/x-ansi" data-id="S04" data-title="base/base direction picker" data-description="Choose how to integrate the base branch." data-keys="enter:S03-merge" data-overlay="" data-parent="S01">
@@ -296,13 +282,12 @@
 \e[2m │    Rebase \e[0;2;34mdeploy4\e[0;2m onto \e[0;2;35mbase/base\e[0;2m                                │\e[0m
  │                                                                 │
  └─────────────────────────────────────────────────────────────────┘
-────────────────────────────────────────────────────────────────────────────────────────────────────
-  ↑↓ choose   ⏎ continue to setup (S03)   esc cancel
+@footer
+  ↑↓ choose   ⏎ continue to setup   esc cancel
 </script>
 
 <script type="text/x-ansi" data-id="S05" data-title="Progress" data-description="Follow the operation and preview a conflict or clean finish." data-keys="space:S05-paused C:S17 A:S29 c:S06 d:S26" data-sim="c=Simulate conflict|d=Simulate clean finish">
-\e[38;5;238;47;7m \e[0;1;38;5;238;47;7mGait\e[0;38;5;238;47;7m  ~/…/Python/DockerTgBot  ⌂ main checkout  \e[0;38;5;238;43;7mREBASE 3/200 \e[0;38;5;238;45;7mfeature/polls\e[0;38;5;238;43;7m → \e[0;38;5;238;44;7mdeploy4\e[0;38;5;238;47;7m         ? help \e[0m
-────────────────────────────────────────────────────────────────────────────────────────────────────
+\e[48;5;238;37m \e[0;1;48;5;238;37mGait\e[0;48;5;238;37m  ~/…/Python/DockerTgBot  ⌂ main checkout  \e[0;48;5;238;33mREBASE 3/200 \e[0;48;5;238;35mfeature/polls\e[0;48;5;238;33m → \e[0;48;5;238;34mdeploy4\e[0;48;5;238;37m                \e[0m
  Rebasing \e[35mfeature/polls\e[0m onto \e[34mdeploy4\e[0m                                     3 / 200    following ↓
 
   \e[32m✓\e[0m  backup tag     bak/\e[33mfeed42e1\e[0m…
@@ -312,14 +297,13 @@
        4/200  \e[33mfeed42\e[0m  ai: updated prompt
        5/200  \e[33m1d1d1d\e[0m  [bot] polls: Added /poll command.
        …
-────────────────────────────────────────────────────────────────────────────────────────────────────
- space pause after this commit   C pause + continue mode   A abort…
- ↑↓ PgUp/PgDn scroll   End follow
+@footer
+ ␣ pause after this commit   C pause + continue mode   A abort…
+ ↑↓/PgUp/PgDn scroll   End follow   ? help
 </script>
 
 <script type="text/x-ansi" data-id="S05-paused" data-title="Progress · paused" data-description="Resume, switch to continue mode or abort." data-keys="space:S05 C:S17 A:S29">
-\e[38;5;238;47;7m \e[0;1;38;5;238;47;7mGait\e[0;38;5;238;47;7m  ~/…/Python/DockerTgBot  ⌂ main checkout  \e[0;38;5;238;43;7mREBASE 3/200 \e[0;38;5;238;45;7mfeature/polls\e[0;38;5;238;43;7m → \e[0;38;5;238;44;7mdeploy4\e[0;38;5;238;47;7m         ? help \e[0m
-────────────────────────────────────────────────────────────────────────────────────────────────────
+\e[48;5;238;37m \e[0;1;48;5;238;37mGait\e[0;48;5;238;37m  ~/…/Python/DockerTgBot  ⌂ main checkout  \e[0;48;5;238;33mREBASE 3/200 \e[0;48;5;238;35mfeature/polls\e[0;48;5;238;33m → \e[0;48;5;238;34mdeploy4\e[0;48;5;238;37m                \e[0m
  Rebasing \e[35mfeature/polls\e[0m onto \e[34mdeploy4\e[0m                                     3 / 200    paused
 
   \e[32m✓\e[0m  backup tag     bak/\e[33mfeed42e1\e[0m…
@@ -329,40 +313,38 @@
        4/200  \e[33mfeed42\e[0m  ai: updated prompt
        5/200  \e[33m1d1d1d\e[0m  [bot] polls: Added /poll command.
        …
-────────────────────────────────────────────────────────────────────────────────────────────────────
- space resume   C continue mode   A abort…
- ↑↓ PgUp/PgDn scroll   End follow
+@footer
+ ␣ resume   C continue mode   A abort…
+ ↑↓/PgUp/PgDn scroll   End follow   ? help
 </script>
 
 <script type="text/x-ansi" data-id="S05-merge" data-title="Progress · merge" data-description="Follow the merge and preview its conflict or clean finish." data-keys="C:S17 A:S29 c:S06-merge d:S26" data-sim="c=Simulate conflict|d=Simulate clean finish">
-\e[38;5;238;47;7m \e[0;1;38;5;238;47;7mGait\e[0;38;5;238;47;7m  ~/…/Python/DockerTgBot  ⌂ main checkout  \e[0;38;5;238;43;7mMERGE \e[0;38;5;238;45;7mfeature/polls\e[0;38;5;238;43;7m → \e[0;38;5;238;44;7mdeploy4\e[0;38;5;238;47;7m         ? help        \e[0m
-────────────────────────────────────────────────────────────────────────────────────────────────────
+\e[48;5;238;37m \e[0;1;48;5;238;37mGait\e[0;48;5;238;37m  ~/…/Python/DockerTgBot  ⌂ main checkout  \e[0;48;5;238;33mMERGE \e[0;48;5;238;35mfeature/polls\e[0;48;5;238;33m → \e[0;48;5;238;34mdeploy4\e[0;48;5;238;37m                       \e[0m
  Merging \e[35mfeature/polls\e[0m into \e[34mdeploy4\e[0m
 
   \e[32m✓\e[0m  backup tag     bak/\e[33mfeed42e1\e[0m…
   \e[33m⟳\e[0m  merge          4 commits of \e[35mfeature/polls\e[0m into \e[34mdeploy4\e[0m
-────────────────────────────────────────────────────────────────────────────────────────────────────
- C pause + continue mode   A abort…
+@footer
+ C pause + continue mode   A abort…   ? help
 </script>
 
 <script type="text/x-ansi" data-id="S05a" data-title="Commit preview" data-description="Review the commits before replaying them." data-keys="enter:S13 s:S05">
-\e[38;5;238;47;7m \e[0;1;38;5;238;47;7mGait\e[0;38;5;238;47;7m  ~/…/Python/DockerTgBot  ⌂ main checkout  ⎇ \e[0;38;5;238;44;7mdeploy4 (main)\e[0;38;5;238;47;7m                            ? help  \e[0m
-────────────────────────────────────────────────────────────────────────────────────────────────────
+\e[48;5;238;37m \e[0;1;48;5;238;37mGait\e[0;48;5;238;37m  ~/…/Python/DockerTgBot  ⌂ main checkout  ⎇ \e[0;48;5;238;34mdeploy4 (main)\e[0;48;5;238;37m                                    \e[0m
  Rebase 4 commits of \e[35mfeature/polls (branch)\e[0m onto \e[34mdeploy4 (main)\e[0m
 
     №  sha     message
-    1  \e[33mc0ffee\e[0m  [bot] polls: Added poll model.
-\e[48;5;24m •  2  \e[0;33;48;5;24mdeadbe\e[0;48;5;24m  ai: updated prompt                     \e[0;33;48;5;24m✎ message edited\e[0;48;5;24m                              \e[0m
-    3  \e[33mabc123\e[0m  [bot] polls: Added timeout.            ! touches bot/polls.py, also changed on \e[34mdeploy4\e[0m
-    4  \e[33mfeed42\e[0m  ai: updated prompt
+ {{0}}  1  \e[33mc0ffee\e[0m  [bot] polls: Added poll model.{{preview-edit}}
+ {{1}}  2  \e[33mdeadbe\e[0m  ai: updated prompt                     \e[33m{{preview-edit}}\e[0m
+ {{2}}  3  \e[33mabc123\e[0m  [bot] polls: Added timeout.            ! touches bot/polls.py, also changed on \e[34mdeploy4\e[0m{{preview-edit}}
+ {{3}}  4  \e[33mfeed42\e[0m  ai: updated prompt{{preview-edit}}
 
-────────────────────────────────────────────────────────────────────────────────────────────────────
- ↑↓ move   ⏎ edit message & metadata (S13)   u undo edit   s start   esc back
+ {{4}}  ➤ Continue
+@footer
+ ↑↓ move   ⏎ {{primary}}   u undo edit   s start   esc back   ? help
 </script>
 
 <script type="text/x-ansi" data-id="S05a-merge" data-title="Commit preview · merge" data-description="Review the branch history and the editable merge message." data-keys="enter:S13-merge s:S05-merge">
-\e[38;5;238;47;7m \e[0;1;38;5;238;47;7mGait\e[0;38;5;238;47;7m  ~/…/Python/DockerTgBot  ⌂ main checkout  ⎇ \e[0;38;5;238;44;7mdeploy4 (main)\e[0;38;5;238;47;7m                            ? help  \e[0m
-────────────────────────────────────────────────────────────────────────────────────────────────────
+\e[48;5;238;37m \e[0;1;48;5;238;37mGait\e[0;48;5;238;37m  ~/…/Python/DockerTgBot  ⌂ main checkout  ⎇ \e[0;48;5;238;34mdeploy4 (main)\e[0;48;5;238;37m                                    \e[0m
  Merge 4 commits of \e[35mfeature/polls (branch)\e[0m into \e[34mdeploy4 (main)\e[0m
 
     №  sha     message
@@ -370,129 +352,123 @@
     2  \e[33mdeadbe\e[0m  ai: updated prompt
     3  \e[33mabc123\e[0m  [bot] polls: Added timeout.            ! touches bot/polls.py, also changed on \e[34mdeploy4\e[0m
     4  \e[33mfeed42\e[0m  ai: updated prompt
-\e[48;5;24m •  merge commit message                                                                            \e[0m
-────────────────────────────────────────────────────────────────────────────────────────────────────
- ↑↓ move   ⏎ edit message & metadata (S13)   u undo edit   s start   esc back
+ {{0}}  merge commit message{{preview-edit}}
+ {{1}}  ➤ Continue
+@footer
+ ↑↓ move   ⏎ {{primary}}   u undo edit   s start   esc back   ? help
 </script>
 
 <script type="text/x-ansi" data-id="S06" data-title="Conflict overview" data-description="Review the stopped commit and its changed files." data-keys="enter:S08 o:S07 e:S13 C:S17 A:S28 n:S06-blocked">
-\e[38;5;238;47;7m \e[0;1;38;5;238;47;7mGait\e[0;38;5;238;47;7m  ~/…/Python/DockerTgBot  ⌂ main checkout  \e[0;38;5;238;43;7mREBASE 3/4 \e[0;38;5;238;45;7mfeature/polls\e[0;38;5;238;43;7m → \e[0;38;5;238;44;7mdeploy4\e[0;38;5;238;47;7m           ? help \e[0m
-────────────────────────────────────────────────────────────────────────────────────────────────────
+\e[48;5;238;37m \e[0;1;48;5;238;37mGait\e[0;48;5;238;37m  ~/…/Python/DockerTgBot  ⌂ main checkout  \e[0;48;5;238;33mREBASE 3/4 \e[0;48;5;238;35mfeature/polls\e[0;48;5;238;33m → \e[0;48;5;238;34mdeploy4\e[0;48;5;238;37m                  \e[0m
  CONFLICT   rebase commit 3 of 4          \e[35mfeature/polls (branch)\e[0m  ──onto──▶  \e[34mdeploy4 (main)\e[0m
 
  Commit    \e[33mabc123de\e[0m   [bot] polls: Added timeout.
  Author    Lucky Lucy · 2026-11-20 14:02 CET
 
  Files of this commit                                         2 \e[31m✗\e[0m · 2 \e[32m✓\e[0m                 ↓ 3 more
-   bot/polls.py \e[31m✗\e[0m             2 hunks conflicting · 3 applied
-   tests/test_polls.py \e[31m✗\e[0m      1 hunk conflicting
+   bot/polls.py \e[31m✗\e[0m             \e[31m2 hunks conflicting\e[39m · \e[32m3 applied\e[39m
+   tests/test_polls.py \e[31m✗\e[0m      \e[31m1 hunk conflicting\e[39m
    ai/prompt.md \e[32m✓\e[0m             \e[2mauto-merged: \e[0;2;34mdeploy4\e[0;2m version + 1 prompt appended                      \e[0m
    bot/settings.py \e[32m✓\e[0m          \e[2mapplied cleanly\e[0m
 
-────────────────────────────────────────────────────────────────────────────────────────────────────
- ⏎ browse files (S08)   o original commit diff (S07)   e edit message (S13)
- C continue mode   A abort…   \e[2mn continue rebase\e[0m   ↑↓ PgUp/PgDn scroll
+@footer
+ ⏎ browse files   o original commit diff   e edit message
+ C continue mode   A abort…   \e[2mn continue rebase\e[0m   ↑↓/PgUp/PgDn scroll   ? help
 </script>
 
 <script type="text/x-ansi" data-id="S06-merge" data-title="Conflict overview · merge" data-description="Review incoming commits and the merge’s conflicting files." data-keys="enter:S08 o:S07 e:S13-merge C:S17 A:S28 n:S06-merge-blocked">
-\e[38;5;238;47;7m \e[0;1;38;5;238;47;7mGait\e[0;38;5;238;47;7m  ~/…/Python/DockerTgBot  ⌂ main checkout  \e[0;38;5;238;43;7mMERGE \e[0;38;5;238;45;7mfeature/polls\e[0;38;5;238;43;7m → \e[0;38;5;238;44;7mdeploy4\e[0;38;5;238;47;7m           ? help      \e[0m
-────────────────────────────────────────────────────────────────────────────────────────────────────
+\e[48;5;238;37m \e[0;1;48;5;238;37mGait\e[0;48;5;238;37m  ~/…/Python/DockerTgBot  ⌂ main checkout  \e[0;48;5;238;33mMERGE \e[0;48;5;238;35mfeature/polls\e[0;48;5;238;33m → \e[0;48;5;238;34mdeploy4\e[0;48;5;238;37m                       \e[0m
  CONFLICT   merge   \e[35mfeature/polls (branch)\e[0m ──into──▶ \e[34mdeploy4 (main)\e[0m
 
  Merging 4 commits: \e[33mc0ffee\e[0m \e[33mdeadbe\e[0m \e[33mabc123\e[0m \e[33mfeed42\e[0m
 
  Files of this commit                                         2 \e[31m✗\e[0m · 2 \e[32m✓\e[0m                 ↓ 3 more
-   bot/polls.py \e[31m✗\e[0m             2 hunks conflicting · 3 applied
-   tests/test_polls.py \e[31m✗\e[0m      1 hunk conflicting
+   bot/polls.py \e[31m✗\e[0m             \e[31m2 hunks conflicting\e[39m · \e[32m3 applied\e[39m
+   tests/test_polls.py \e[31m✗\e[0m      \e[31m1 hunk conflicting\e[39m
    ai/prompt.md \e[32m✓\e[0m             \e[2mauto-merged: \e[0;2;34mdeploy4\e[0;2m version + 1 prompt appended                      \e[0m
    bot/settings.py \e[32m✓\e[0m          \e[2mapplied cleanly\e[0m
 
-────────────────────────────────────────────────────────────────────────────────────────────────────
- ⏎ browse files (S08)   o original commit diff (S07)   e edit message (S13)
- C continue mode   A abort…   \e[2mn continue merge\e[0m   ↑↓ PgUp/PgDn scroll
+@footer
+ ⏎ browse files   o original commit diff   e edit message
+ C continue mode   A abort…   \e[2mn continue merge\e[0m   ↑↓/PgUp/PgDn scroll   ? help
 </script>
 
 <script type="text/x-ansi" data-id="S06-adopted" data-title="Conflict overview · adopted rebase" data-description="Resolve conflicts from an operation started outside Gait." data-keys="enter:S08 o:S07 e:S13 C:S17 A:S28 n:S06-adopted-blocked">
-\e[38;5;238;47;7m \e[0;1;38;5;238;47;7mGait\e[0;38;5;238;47;7m  ~/…/Python/DockerTgBot  ⌂ main checkout  \e[0;38;5;238;43;7mREBASE 3/4 \e[0;38;5;238;45;7mfeature/polls\e[0;38;5;238;43;7m → \e[0;38;5;238;44;7mdeploy4\e[0;38;5;238;47;7m           ? help \e[0m
-────────────────────────────────────────────────────────────────────────────────────────────────────
+\e[48;5;238;37m \e[0;1;48;5;238;37mGait\e[0;48;5;238;37m  ~/…/Python/DockerTgBot  ⌂ main checkout  \e[0;48;5;238;33mREBASE 3/4 \e[0;48;5;238;35mfeature/polls\e[0;48;5;238;33m → \e[0;48;5;238;34mdeploy4\e[0;48;5;238;37m                  \e[0m
  CONFLICT   git rebase (started outside Gait)
 
  Commit    \e[33mabc123de\e[0m   [bot] polls: Added timeout.
  Author    Lucky Lucy · 2026-11-20 14:02 CET
 
  Files of this commit                                         2 \e[31m✗\e[0m · 2 \e[32m✓\e[0m                 ↓ 3 more
-   bot/polls.py \e[31m✗\e[0m             2 hunks conflicting · 3 applied
-   tests/test_polls.py \e[31m✗\e[0m      1 hunk conflicting
+   bot/polls.py \e[31m✗\e[0m             \e[31m2 hunks conflicting\e[39m · \e[32m3 applied\e[39m
+   tests/test_polls.py \e[31m✗\e[0m      \e[31m1 hunk conflicting\e[39m
    ai/prompt.md \e[32m✓\e[0m             \e[2mauto-merged: \e[0;2;34mdeploy4\e[0;2m version + 1 prompt appended                      \e[0m
    bot/settings.py \e[32m✓\e[0m          \e[2mapplied cleanly\e[0m
 
-────────────────────────────────────────────────────────────────────────────────────────────────────
- ⏎ browse files (S08)   o original commit diff (S07)   e edit message (S13)
- C continue mode   A abort…   \e[2mn continue rebase\e[0m   ↑↓ PgUp/PgDn scroll
+@footer
+ ⏎ browse files   o original commit diff   e edit message
+ C continue mode   A abort…   \e[2mn continue rebase\e[0m   ↑↓/PgUp/PgDn scroll   ? help
 </script>
 
 <script type="text/x-ansi" data-id="S06-blocked" data-title="Conflict overview · continue blocked" data-description="Show why the operation cannot continue with open conflicts." data-keys="enter:S08 o:S07 e:S13 C:S17 A:S28">
-\e[38;5;238;47;7m \e[0;1;38;5;238;47;7mGait\e[0;38;5;238;47;7m  ~/…/Python/DockerTgBot  ⌂ main checkout  \e[0;38;5;238;43;7mREBASE 3/4 \e[0;38;5;238;45;7mfeature/polls\e[0;38;5;238;43;7m → \e[0;38;5;238;44;7mdeploy4\e[0;38;5;238;47;7m           ? help \e[0m
-────────────────────────────────────────────────────────────────────────────────────────────────────
+\e[48;5;238;37m \e[0;1;48;5;238;37mGait\e[0;48;5;238;37m  ~/…/Python/DockerTgBot  ⌂ main checkout  \e[0;48;5;238;33mREBASE 3/4 \e[0;48;5;238;35mfeature/polls\e[0;48;5;238;33m → \e[0;48;5;238;34mdeploy4\e[0;48;5;238;37m                  \e[0m
  CONFLICT   rebase commit 3 of 4          \e[35mfeature/polls (branch)\e[0m  ──onto──▶  \e[34mdeploy4 (main)\e[0m
 
  Commit    \e[33mabc123de\e[0m   [bot] polls: Added timeout.
  Author    Lucky Lucy · 2026-11-20 14:02 CET
 
  Files of this commit                                         2 \e[31m✗\e[0m · 2 \e[32m✓\e[0m                 ↓ 3 more
-   bot/polls.py \e[31m✗\e[0m             2 hunks conflicting · 3 applied
-   tests/test_polls.py \e[31m✗\e[0m      1 hunk conflicting
+   bot/polls.py \e[31m✗\e[0m             \e[31m2 hunks conflicting\e[39m · \e[32m3 applied\e[39m
+   tests/test_polls.py \e[31m✗\e[0m      \e[31m1 hunk conflicting\e[39m
    ai/prompt.md \e[32m✓\e[0m             \e[2mauto-merged: \e[0;2;34mdeploy4\e[0;2m version + 1 prompt appended                      \e[0m
    bot/settings.py \e[32m✓\e[0m          \e[2mapplied cleanly\e[0m
 
-────────────────────────────────────────────────────────────────────────────────────────────────────
+@footer
 \e[97;41m ! Cannot continue rebase: 2 files still have unresolved conflicts.                                 \e[0m
- ⏎ browse files (S08)   o original commit diff (S07)   e edit message (S13)
- C continue mode   A abort…   \e[2mn continue rebase\e[0m   ↑↓ PgUp/PgDn scroll
+ ⏎ browse files   o original commit diff   e edit message
+ C continue mode   A abort…   \e[2mn continue rebase\e[0m   ↑↓/PgUp/PgDn scroll   ? help
 </script>
 
 <script type="text/x-ansi" data-id="S06-merge-blocked" data-title="Conflict overview · merge blocked" data-description="Show why the merge cannot continue with open conflicts." data-keys="enter:S08 o:S07 e:S13-merge C:S17 A:S28">
-\e[38;5;238;47;7m \e[0;1;38;5;238;47;7mGait\e[0;38;5;238;47;7m  ~/…/Python/DockerTgBot  ⌂ main checkout  \e[0;38;5;238;43;7mMERGE \e[0;38;5;238;45;7mfeature/polls\e[0;38;5;238;43;7m → \e[0;38;5;238;44;7mdeploy4\e[0;38;5;238;47;7m           ? help      \e[0m
-────────────────────────────────────────────────────────────────────────────────────────────────────
+\e[48;5;238;37m \e[0;1;48;5;238;37mGait\e[0;48;5;238;37m  ~/…/Python/DockerTgBot  ⌂ main checkout  \e[0;48;5;238;33mMERGE \e[0;48;5;238;35mfeature/polls\e[0;48;5;238;33m → \e[0;48;5;238;34mdeploy4\e[0;48;5;238;37m                       \e[0m
  CONFLICT   merge   \e[35mfeature/polls (branch)\e[0m ──into──▶ \e[34mdeploy4 (main)\e[0m
 
  Merging 4 commits: \e[33mc0ffee\e[0m \e[33mdeadbe\e[0m \e[33mabc123\e[0m \e[33mfeed42\e[0m
 
  Files of this commit                                         2 \e[31m✗\e[0m · 2 \e[32m✓\e[0m                 ↓ 3 more
-   bot/polls.py \e[31m✗\e[0m             2 hunks conflicting · 3 applied
-   tests/test_polls.py \e[31m✗\e[0m      1 hunk conflicting
+   bot/polls.py \e[31m✗\e[0m             \e[31m2 hunks conflicting\e[39m · \e[32m3 applied\e[39m
+   tests/test_polls.py \e[31m✗\e[0m      \e[31m1 hunk conflicting\e[39m
    ai/prompt.md \e[32m✓\e[0m             \e[2mauto-merged: \e[0;2;34mdeploy4\e[0;2m version + 1 prompt appended                      \e[0m
    bot/settings.py \e[32m✓\e[0m          \e[2mapplied cleanly\e[0m
 
-────────────────────────────────────────────────────────────────────────────────────────────────────
+@footer
 \e[97;41m ! Cannot continue merge: 2 files still have unresolved conflicts.                                  \e[0m
- ⏎ browse files (S08)   o original commit diff (S07)   e edit message (S13)
- C continue mode   A abort…   \e[2mn continue merge\e[0m   ↑↓ PgUp/PgDn scroll
+ ⏎ browse files   o original commit diff   e edit message
+ C continue mode   A abort…   \e[2mn continue merge\e[0m   ↑↓/PgUp/PgDn scroll   ? help
 </script>
 
 <script type="text/x-ansi" data-id="S06-adopted-blocked" data-title="Conflict overview · adopted rebase blocked" data-description="Show why the adopted rebase cannot continue." data-keys="enter:S08 o:S07 e:S13 C:S17 A:S28">
-\e[38;5;238;47;7m \e[0;1;38;5;238;47;7mGait\e[0;38;5;238;47;7m  ~/…/Python/DockerTgBot  ⌂ main checkout  \e[0;38;5;238;43;7mREBASE 3/4 \e[0;38;5;238;45;7mfeature/polls\e[0;38;5;238;43;7m → \e[0;38;5;238;44;7mdeploy4\e[0;38;5;238;47;7m           ? help \e[0m
-────────────────────────────────────────────────────────────────────────────────────────────────────
+\e[48;5;238;37m \e[0;1;48;5;238;37mGait\e[0;48;5;238;37m  ~/…/Python/DockerTgBot  ⌂ main checkout  \e[0;48;5;238;33mREBASE 3/4 \e[0;48;5;238;35mfeature/polls\e[0;48;5;238;33m → \e[0;48;5;238;34mdeploy4\e[0;48;5;238;37m                  \e[0m
  CONFLICT   git rebase (started outside Gait)
 
  Commit    \e[33mabc123de\e[0m   [bot] polls: Added timeout.
  Author    Lucky Lucy · 2026-11-20 14:02 CET
 
  Files of this commit                                         2 \e[31m✗\e[0m · 2 \e[32m✓\e[0m                 ↓ 3 more
-   bot/polls.py \e[31m✗\e[0m             2 hunks conflicting · 3 applied
-   tests/test_polls.py \e[31m✗\e[0m      1 hunk conflicting
+   bot/polls.py \e[31m✗\e[0m             \e[31m2 hunks conflicting\e[39m · \e[32m3 applied\e[39m
+   tests/test_polls.py \e[31m✗\e[0m      \e[31m1 hunk conflicting\e[39m
    ai/prompt.md \e[32m✓\e[0m             \e[2mauto-merged: \e[0;2;34mdeploy4\e[0;2m version + 1 prompt appended                      \e[0m
    bot/settings.py \e[32m✓\e[0m          \e[2mapplied cleanly\e[0m
 
-────────────────────────────────────────────────────────────────────────────────────────────────────
+@footer
 \e[97;41m ! Cannot continue rebase: 2 files still have unresolved conflicts.                                 \e[0m
- ⏎ browse files (S08)   o original commit diff (S07)   e edit message (S13)
- C continue mode   A abort…   \e[2mn continue rebase\e[0m   ↑↓ PgUp/PgDn scroll
+ ⏎ browse files   o original commit diff   e edit message
+ C continue mode   A abort…   \e[2mn continue rebase\e[0m   ↑↓/PgUp/PgDn scroll   ? help
 </script>
 
 <script type="text/x-ansi" data-id="S07" data-title="Original commit diff" data-description="Read the original patch, including already-applied changes." data-keys="enter:S09" data-syntax="">
-\e[38;5;238;47;7m \e[0;1;38;5;238;47;7mGait\e[0;38;5;238;47;7m  ~/…/Python/DockerTgBot  ⌂ main checkout  \e[0;38;5;238;43;7mREBASE 3/4 \e[0;38;5;238;45;7mfeature/polls\e[0;38;5;238;43;7m → \e[0;38;5;238;44;7mdeploy4\e[0;38;5;238;47;7m           ? help \e[0m
-────────────────────────────────────────────────────────────────────────────────────────────────────
+\e[48;5;238;37m \e[0;1;48;5;238;37mGait\e[0;48;5;238;37m  ~/…/Python/DockerTgBot  ⌂ main checkout  \e[0;48;5;238;33mREBASE 3/4 \e[0;48;5;238;35mfeature/polls\e[0;48;5;238;33m → \e[0;48;5;238;34mdeploy4\e[0;48;5;238;37m                  \e[0m
  \e[33mabc123de\e[0m   [bot] polls: Added timeout.                                                file 2 / 4
  Lucky Lucy · 2026-11-20 14:02 CET · parent \e[33m77aa11\e[0m · 4 files, +31 −6
 
@@ -505,26 +481,33 @@
 \e[48;5;22m  42  +     poll.timeout = \e[0;36;48;5;22mDEFAULT_TIMEOUT\e[0;48;5;22m                                                          \e[0m
   43        poll.save()
   …
-────────────────────────────────────────────────────────────────────────────────────────────────────
- ←→ prev/next file   F7/⇧F7 next/prev hunk   ↑↓ PgUp/PgDn scroll
- ⏎ open in diff viewer   h syntax   esc back
+@footer
+ ←→ prev/next file   F7/⇧F7 next/prev hunk   ↑↓/PgUp/PgDn scroll
+ ⏎ open in diff viewer   h syntax   esc back   ? help
 </script>
 
 <script type="text/x-ansi" data-id="S08" data-title="File browser · conflicts" data-description="Browse the files that still have open conflicts." data-keys="enter:S09 tab:S08-tree A:S11 E:S12">
-\e[38;5;238;47;7m \e[0;1;38;5;238;47;7mGait\e[0;38;5;238;47;7m  ~/…/Python/DockerTgBot  ⌂ main checkout  \e[0;38;5;238;43;7mREBASE 3/4 \e[0;38;5;238;45;7mfeature/polls\e[0;38;5;238;43;7m → \e[0;38;5;238;44;7mdeploy4\e[0;38;5;238;47;7m           ? help \e[0m
-────────────────────────────────────────────────────────────────────────────────────────────────────
+\e[48;5;238;37m \e[0;1;48;5;238;37mGait\e[0;48;5;238;37m  ~/…/Python/DockerTgBot  ⌂ main checkout  \e[0;48;5;238;33mREBASE 3/4 \e[0;48;5;238;35mfeature/polls\e[0;48;5;238;33m → \e[0;48;5;238;34mdeploy4\e[0;48;5;238;37m                  \e[0m
  \e[7m[conflicts]\e[0m  diff  staged  unstaged  main checkout  worktree     \e[31m✗ unresolved\e[0m  \e[33m✎ edited\e[0m  \e[32m✓ resolved\e[0m
 
  bot/
 \e[48;5;24m •  \e[0;31;48;5;24mpolls.py ✗\e[0;48;5;24m                  2/2 hunks open     +18 −4                                           \e[0m
  \e[31mtests/test_polls.py ✗\e[0m          1/1 hunks open     +12 −2
-────────────────────────────────────────────────────────────────────────────────────────────────────
- tab mode   ↑↓ move   ⏎ open (S09)   A resolve whole file…   E edit whole file   esc back
+@footer
+ tab mode   ↑↓ move   ⏎ open   A resolve whole file…   E edit whole file   esc back   ? help
+</script>
+
+<script type="text/x-ansi" data-id="S08-resolved" data-title="File browser · all conflicts resolved" data-description="Verify that there are no open conflicts." data-keys="tab:S08-tree">
+\e[48;5;238;37m \e[0;1;48;5;238;37mGait\e[0;48;5;238;37m  ~/…/Python/DockerTgBot  ⌂ main checkout  \e[0;48;5;238;33mREBASE 3/4 \e[0;48;5;238;35mfeature/polls\e[0;48;5;238;33m → \e[0;48;5;238;34mdeploy4\e[0;48;5;238;37m                  \e[0m
+ \e[7m[conflicts]\e[0m  diff  staged  unstaged  main checkout  worktree     \e[31m✗ unresolved\e[0m  \e[33m✎ edited\e[0m  \e[32m✓ resolved\e[0m
+
+ \e[32m✓ No unresolved files\e[0m
+@footer
+ tab mode   esc back   ? help
 </script>
 
 <script type="text/x-ansi" data-id="S08-tree" data-title="File browser · main checkout" data-description="Browse the regular file tree in the mode that absorbed S15." data-keys="tab:S08 enter:S16 E:S12 d:S09" data-sim="d=Open changed file as diff">
-\e[38;5;238;47;7m \e[0;1;38;5;238;47;7mGait\e[0;38;5;238;47;7m  ~/…/Python/DockerTgBot  ⌂ main checkout  \e[0;38;5;238;43;7mREBASE 3/4 \e[0;38;5;238;45;7mfeature/polls\e[0;38;5;238;43;7m → \e[0;38;5;238;44;7mdeploy4\e[0;38;5;238;47;7m           ? help \e[0m
-────────────────────────────────────────────────────────────────────────────────────────────────────
+\e[48;5;238;37m \e[0;1;48;5;238;37mGait\e[0;48;5;238;37m  ~/…/Python/DockerTgBot  ⌂ main checkout  \e[0;48;5;238;33mREBASE 3/4 \e[0;48;5;238;35mfeature/polls\e[0;48;5;238;33m → \e[0;48;5;238;34mdeploy4\e[0;48;5;238;37m                  \e[0m
  conflicts  diff  staged  unstaged  \e[7m[main checkout]\e[0m  worktree     \e[31m✗ unresolved\e[0m  \e[33m✎ edited\e[0m  \e[32m✓ resolved\e[0m
  ~/…/DockerTgBot/bot/
 
@@ -535,13 +518,12 @@
    __init__.py
    main.py
    migrations/0003/poll_timeout.sql
-────────────────────────────────────────────────────────────────────────────────────────────────────
- tab mode   ↑↓ move   ⏎ open (S16, or S09 if changed)   ⌫ parent dir   / filter   E edit   esc back
+@footer
+ tab mode   ↑↓ move   ⏎ open   ⌫ parent dir   / filter   E edit   esc back   ? help
 </script>
 
 <script type="text/x-ansi" data-id="S08-commit" data-title="File browser · commit" data-description="Browse files changed by the commit opened from the dashboard." data-keys="tab:S08-tree enter:S09 E:S12">
-\e[38;5;238;47;7m \e[0;1;38;5;238;47;7mGait\e[0;38;5;238;47;7m  ~/…/Python/DockerTgBot  ⌂ main checkout  \e[0;38;5;238;43;7mREBASE 3/4 \e[0;38;5;238;45;7mfeature/polls\e[0;38;5;238;43;7m → \e[0;38;5;238;44;7mdeploy4\e[0;38;5;238;47;7m           ? help \e[0m
-────────────────────────────────────────────────────────────────────────────────────────────────────
+\e[48;5;238;37m \e[0;1;48;5;238;37mGait\e[0;48;5;238;37m  ~/…/Python/DockerTgBot  ⌂ main checkout  \e[0;48;5;238;33mREBASE 3/4 \e[0;48;5;238;35mfeature/polls\e[0;48;5;238;33m → \e[0;48;5;238;34mdeploy4\e[0;48;5;238;37m                  \e[0m
  \e[7m[commit \e[0;33;7m9f8e7d\e[0;7m]\e[0m  main checkout
 
  bot/handlers/
@@ -550,9 +532,8 @@
 </script>
 
 <script type="text/x-ansi" data-id="S09" data-title="Diff file viewer" data-description="Compare both sides of the selected conflicting hunk." data-keys="enter:S09a 1:S10-main 2:S10-branch 3:S10-main-first 4:S10 e:S12 A:S11 E:S12" data-syntax="">
-\e[38;5;238;47;7m \e[0;1;38;5;238;47;7mGait\e[0;38;5;238;47;7m  ~/…/Python/DockerTgBot  ⌂ main checkout  \e[0;38;5;238;43;7mREBASE 3/4 \e[0;38;5;238;45;7mfeature/polls\e[0;38;5;238;43;7m → \e[0;38;5;238;44;7mdeploy4\e[0;38;5;238;47;7m           ? help \e[0m
-────────────────────────────────────────────────────────────────────────────────────────────────────
- bot/polls.py \e[31m✗\e[0m                                                hunk 1 of 2 open · 3 applied · F7 next
+\e[48;5;238;37m \e[0;1;48;5;238;37mGait\e[0;48;5;238;37m  ~/…/Python/DockerTgBot  ⌂ main checkout  \e[0;48;5;238;33mREBASE 3/4 \e[0;48;5;238;35mfeature/polls\e[0;48;5;238;33m → \e[0;48;5;238;34mdeploy4\e[0;48;5;238;37m                  \e[0m
+ bot/polls.py \e[31m✗\e[0m                                                hunk 1 of 2 open · 3 applied
 
   38       \e[95mimport\e[0m time
 \e[2;48;5;22m  39  \e[0;2;32;48;5;22m✓\e[0;2;48;5;22m    \e[0;2;95;48;5;22mfrom\e[0;2;48;5;22m bot.settings \e[0;2;95;48;5;22mimport\e[0;2;48;5;22m \e[0;2;36;48;5;22mDEFAULT_TIMEOUT\e[0;2;48;5;22m                    applied from \e[0;2;35;48;5;22mfeature/polls\e[0;2;48;5;22m   \e[0m
@@ -567,95 +548,94 @@
 \e[1;35m     └────────────────────────────────────────────────────────────────────────────                  \e[0m
   44           \e[95mreturn\e[0m poll
   45
-────────────────────────────────────────────────────────────────────────────────────────────────────
- ↑↓/F7 hunk   ⏎ resolve… (S09a)   1 \e[34mdeploy4\e[0m   2 \e[35mfeature/polls\e[0m   3 both, \e[34mdeploy4\e[0m first
- 4 both, \e[35mfeature/polls\e[0m first   e edit hunk   A whole file…   E edit whole file   h syntax   PgUp/PgDn scroll
+@footer
+ ↑↓/F7 hunk   ⏎ resolve…   1 \e[34mdeploy4\e[0m   2 \e[35mfeature/polls\e[0m   3 both, \e[34mdeploy4\e[0m first
+ 4 both, \e[35mfeature/polls\e[0m first   e edit hunk   A whole file…   E edit whole file   h syntax   PgUp/PgDn scroll   ? help
 </script>
 
 <script type="text/x-ansi" data-id="S09a" data-title="Hunk resolve picker" data-description="Preview the combined hunk before applying it." data-keys="enter:S10 1:S10-main 2:S10-branch 3:S10-main-first 4:S10 e:S12" data-overlay="" data-parent="S09" data-syntax="">
  ┌ Resolve hunk 1 of bot/polls.py ─────────────────────────────────────────────┐
- │    1  take \e[34mdeploy4 (main)\e[0m                                                   │
- │    2  take \e[35mfeature/polls (branch)\e[0m                                           │
- │    3  both, \e[34mdeploy4\e[0m first                                                   │
- │\e[48;5;24m •  4  both, \e[0;35;48;5;24mfeature/polls\e[0;48;5;24m first                                             \e[0m│
- │    e  edit lines in editor (S12)                                            │
+ │ {{0}}  1  take \e[34mdeploy4 (main)\e[0m │
+ │ {{1}}  2  take \e[35mfeature/polls (branch)\e[0m │
+ │ {{2}}  3  both, \e[34mdeploy4\e[0m first │
+ │ {{3}}  4  both, \e[35mfeature/polls\e[0m first │
+ │    e  edit lines in editor                                                  │
  │ ── preview ──────────────────────────────────────────────────────────────── │
  │  41      poll = \e[36mPoll\e[0m(chat_id=chat_id, question=question)                    │
  │  42  \e[35m│\e[0m   poll.timeout = \e[36mDEFAULT_TIMEOUT\e[0m                                     │
  │  43  \e[34m│\e[0m   poll.save(commit=\e[94mTrue\e[0m)                                             │
  │  44      \e[95mreturn\e[0m poll                                                        │
  └─────────────────────────────────────────────────────────────────────────────┘
-────────────────────────────────────────────────────────────────────────────────────────────────────
+@footer
   ↑↓ choose   1-4 e pick directly   ⏎ apply   h syntax   esc cancel
 </script>
 
 <script type="text/x-ansi" data-id="S10" data-title="Resolved hunk" data-description="Inspect the applied combination and undo or revise it." data-keys="enter:S09a u:S09 e:S12 A:S11 E:S12" data-syntax="">
-\e[38;5;238;47;7m \e[0;1;38;5;238;47;7mGait\e[0;38;5;238;47;7m  ~/…/Python/DockerTgBot  ⌂ main checkout  \e[0;38;5;238;43;7mREBASE 3/4 \e[0;38;5;238;45;7mfeature/polls\e[0;38;5;238;43;7m → \e[0;38;5;238;44;7mdeploy4\e[0;38;5;238;47;7m           ? help \e[0m
-────────────────────────────────────────────────────────────────────────────────────────────────────
-  41           poll = \e[36mPoll\e[0m(chat_id=chat_id, question=question)
-     \e[32m┌─ hunk 1 ✓ both, \e[0;35mfeature/polls\e[0;32m first ─────────────────────────────────────                    \e[0m
-  42 \e[32m│\e[0m         poll.timeout = \e[36mDEFAULT_TIMEOUT\e[0m
-  43 \e[32m│\e[0m         poll.save(commit=\e[94mTrue\e[0m)
-     \e[32m└───────────────────────────────────────────────────────────────────────────                   \e[0m
-  44           \e[95mreturn\e[0m poll
-────────────────────────────────────────────────────────────────────────────────────────────────────
- ↑↓/F7 hunk   ⏎ change…   u undo   e edit hunk   A whole file…   E edit whole file
+\e[48;5;238;37m \e[0;1;48;5;238;37mGait\e[0;48;5;238;37m  ~/…/Python/DockerTgBot  ⌂ main checkout  \e[0;48;5;238;33mREBASE 3/4 \e[0;48;5;238;35mfeature/polls\e[0;48;5;238;33m → \e[0;48;5;238;34mdeploy4\e[0;48;5;238;37m                  \e[0m
+ {{hunk-status}}
+\e[7m  41\e[27m           poll = \e[36mPoll\e[0m(chat_id=chat_id, question=question)
+     \e[32m┌─ hunk 1 ✓ both, \e[0;35mfeature/polls\e[0;32m first ──────────────────────────────────────┐\e[0m
+\e[7m  42\e[27m \e[32m│\e[0m         poll.timeout = \e[36mDEFAULT_TIMEOUT                                    \e[32m│\e[0m
+\e[7m  43\e[27m \e[32m│\e[0m         poll.save(commit=\e[94mTrue\e[0m)                                            \e[32m│\e[0m
+     \e[32m└───────────────────────────────────────────────────────────────────────────┘\e[0m
+\e[7m  44\e[27m           \e[95mreturn\e[0m poll
+@footer
+ ↑↓/F7/⇧F7 hunk   ⏎ change resolved hunk   u undo   e edit hunk   A whole file…   E edit whole file   h syntax   ? help
 </script>
 
 <script type="text/x-ansi" data-id="S10-main" data-title="Resolved hunk · deploy4" data-description="Preview the hunk after applying this resolution." data-keys="enter:S09a u:S09 e:S12 A:S11 E:S12" data-syntax="">
-\e[38;5;238;47;7m \e[0;1;38;5;238;47;7mGait\e[0;38;5;238;47;7m  ~/…/Python/DockerTgBot  ⌂ main checkout  \e[0;38;5;238;43;7mREBASE 3/4 \e[0;38;5;238;45;7mfeature/polls\e[0;38;5;238;43;7m → \e[0;38;5;238;44;7mdeploy4\e[0;38;5;238;47;7m           ? help \e[0m
-────────────────────────────────────────────────────────────────────────────────────────────────────
-  41           poll = \e[36mPoll\e[0m(chat_id=chat_id, question=question)
-     \e[32m┌─ hunk 1 ✓ \e[0;34mdeploy4\e[0;32m ───────────────────────────────────────────────────────                    \e[0m
-  42 \e[32m│\e[0m         poll.save(commit=\e[94mTrue\e[0m)
-     \e[32m└───────────────────────────────────────────────────────────────────────────                   \e[0m
-  44           \e[95mreturn\e[0m poll
-────────────────────────────────────────────────────────────────────────────────────────────────────
- ↑↓/F7 hunk   ⏎ change…   u undo   e edit hunk   A whole file…   E edit whole file
+\e[48;5;238;37m \e[0;1;48;5;238;37mGait\e[0;48;5;238;37m  ~/…/Python/DockerTgBot  ⌂ main checkout  \e[0;48;5;238;33mREBASE 3/4 \e[0;48;5;238;35mfeature/polls\e[0;48;5;238;33m → \e[0;48;5;238;34mdeploy4\e[0;48;5;238;37m                  \e[0m
+ {{hunk-status}}
+\e[7m  41\e[27m           poll = \e[36mPoll\e[0m(chat_id=chat_id, question=question)
+     \e[32m┌─ hunk 1 ✓ \e[0;34mdeploy4\e[0;32m ────────────────────────────────────────────────────────┐\e[0m
+\e[7m  42\e[27m \e[32m│\e[0m         poll.save(commit=\e[94mTrue\e[0m)                                            \e[32m│\e[0m
+     \e[32m└───────────────────────────────────────────────────────────────────────────┘\e[0m
+\e[7m  44\e[27m           \e[95mreturn\e[0m poll
+@footer
+ ↑↓/F7/⇧F7 hunk   ⏎ change resolved hunk   u undo   e edit hunk   A whole file…   E edit whole file   h syntax   ? help
 </script>
 
 <script type="text/x-ansi" data-id="S10-branch" data-title="Resolved hunk · feature/polls" data-description="Preview the hunk after applying this resolution." data-keys="enter:S09a u:S09 e:S12 A:S11 E:S12" data-syntax="">
-\e[38;5;238;47;7m \e[0;1;38;5;238;47;7mGait\e[0;38;5;238;47;7m  ~/…/Python/DockerTgBot  ⌂ main checkout  \e[0;38;5;238;43;7mREBASE 3/4 \e[0;38;5;238;45;7mfeature/polls\e[0;38;5;238;43;7m → \e[0;38;5;238;44;7mdeploy4\e[0;38;5;238;47;7m           ? help \e[0m
-────────────────────────────────────────────────────────────────────────────────────────────────────
-  41           poll = \e[36mPoll\e[0m(chat_id=chat_id, question=question)
-     \e[32m┌─ hunk 1 ✓ \e[0;35mfeature/polls\e[0;32m ─────────────────────────────────────────────────                    \e[0m
-  42 \e[32m│\e[0m         poll.timeout = \e[36mDEFAULT_TIMEOUT\e[0m
-  43 \e[32m│\e[0m         poll.save()
-     \e[32m└───────────────────────────────────────────────────────────────────────────                   \e[0m
-  44           \e[95mreturn\e[0m poll
-────────────────────────────────────────────────────────────────────────────────────────────────────
- ↑↓/F7 hunk   ⏎ change…   u undo   e edit hunk   A whole file…   E edit whole file
+\e[48;5;238;37m \e[0;1;48;5;238;37mGait\e[0;48;5;238;37m  ~/…/Python/DockerTgBot  ⌂ main checkout  \e[0;48;5;238;33mREBASE 3/4 \e[0;48;5;238;35mfeature/polls\e[0;48;5;238;33m → \e[0;48;5;238;34mdeploy4\e[0;48;5;238;37m                  \e[0m
+ {{hunk-status}}
+\e[7m  41\e[27m           poll = \e[36mPoll\e[0m(chat_id=chat_id, question=question)
+     \e[32m┌─ hunk 1 ✓ \e[0;35mfeature/polls\e[0;32m ──────────────────────────────────────────────────┐\e[0m
+\e[7m  42\e[27m \e[32m│\e[0m         poll.timeout = \e[36mDEFAULT_TIMEOUT                                    \e[32m│\e[0m
+\e[7m  43\e[27m \e[32m│\e[0m         poll.save()                                                       \e[32m│\e[0m
+     \e[32m└───────────────────────────────────────────────────────────────────────────┘\e[0m
+\e[7m  44\e[27m           \e[95mreturn\e[0m poll
+@footer
+ ↑↓/F7/⇧F7 hunk   ⏎ change resolved hunk   u undo   e edit hunk   A whole file…   E edit whole file   h syntax   ? help
 </script>
 
 <script type="text/x-ansi" data-id="S10-main-first" data-title="Resolved hunk · both, deploy4 first" data-description="Preview the hunk after applying this resolution." data-keys="enter:S09a u:S09 e:S12 A:S11 E:S12" data-syntax="">
-\e[38;5;238;47;7m \e[0;1;38;5;238;47;7mGait\e[0;38;5;238;47;7m  ~/…/Python/DockerTgBot  ⌂ main checkout  \e[0;38;5;238;43;7mREBASE 3/4 \e[0;38;5;238;45;7mfeature/polls\e[0;38;5;238;43;7m → \e[0;38;5;238;44;7mdeploy4\e[0;38;5;238;47;7m           ? help \e[0m
-────────────────────────────────────────────────────────────────────────────────────────────────────
-  41           poll = \e[36mPoll\e[0m(chat_id=chat_id, question=question)
-     \e[32m┌─ hunk 1 ✓ both, \e[0;34mdeploy4\e[0;32m first ───────────────────────────────────────────                    \e[0m
-  42 \e[32m│\e[0m         poll.save(commit=\e[94mTrue\e[0m)
-  43 \e[32m│\e[0m         poll.timeout = \e[36mDEFAULT_TIMEOUT\e[0m
-     \e[32m└───────────────────────────────────────────────────────────────────────────                   \e[0m
-  44           \e[95mreturn\e[0m poll
-────────────────────────────────────────────────────────────────────────────────────────────────────
- ↑↓/F7 hunk   ⏎ change…   u undo   e edit hunk   A whole file…   E edit whole file
+\e[48;5;238;37m \e[0;1;48;5;238;37mGait\e[0;48;5;238;37m  ~/…/Python/DockerTgBot  ⌂ main checkout  \e[0;48;5;238;33mREBASE 3/4 \e[0;48;5;238;35mfeature/polls\e[0;48;5;238;33m → \e[0;48;5;238;34mdeploy4\e[0;48;5;238;37m                  \e[0m
+ {{hunk-status}}
+\e[7m  41\e[27m           poll = \e[36mPoll\e[0m(chat_id=chat_id, question=question)
+     \e[32m┌─ hunk 1 ✓ both, \e[0;34mdeploy4\e[0;32m first ────────────────────────────────────────────┐\e[0m
+\e[7m  42\e[27m \e[32m│\e[0m         poll.save(commit=\e[94mTrue\e[0m)                                            \e[32m│\e[0m
+\e[7m  43\e[27m \e[32m│\e[0m         poll.timeout = \e[36mDEFAULT_TIMEOUT                                    \e[32m│\e[0m
+     \e[32m└───────────────────────────────────────────────────────────────────────────┘\e[0m
+\e[7m  44\e[27m           \e[95mreturn\e[0m poll
+@footer
+ ↑↓/F7/⇧F7 hunk   ⏎ change resolved hunk   u undo   e edit hunk   A whole file…   E edit whole file   h syntax   ? help
 </script>
 
 <script type="text/x-ansi" data-id="S11" data-title="Whole file picker" data-description="Choose a source for the whole file or open it in the editor." data-keys="enter:S10-main" data-overlay="" data-parent="S09">
- ┌ Resolve whole file: bot/polls.py ───────────────────────────────┐
+ ┌ Resolve whole file: \e[37;48;5;16mbot/polls.py\e[39;49m ───────────────────────────────┐
  │                                                                 │
  │\e[48;5;24m •  Take whole file from \e[0;34;48;5;24mdeploy4 (main)\e[0;48;5;24m                          \e[0m│
  │    Take whole file from \e[35mfeature/polls (branch)\e[0m                  │
- │    Edit whole file in editor (S12)                              │
+ │    Edit whole file in editor                                    │
  │                                                                 │
  │  2 open hunks would be decided, 3 applied hunks kept.           │
  └─────────────────────────────────────────────────────────────────┘
-────────────────────────────────────────────────────────────────────────────────────────────────────
+@footer
   ↑↓ choose   ⏎ apply   esc cancel
 </script>
 
 <script type="text/x-ansi" data-id="S12" data-title="External editor session" data-description="Watch saves and conflict markers while a detached editor is open." data-keys="enter:S09 r:S12a x:S12-discard C:S17 v:S12a" data-sim="v=View open excerpt">
-\e[38;5;238;47;7m \e[0;1;38;5;238;47;7mGait\e[0;38;5;238;47;7m  ~/…/Python/DockerTgBot  ⌂ main checkout  \e[0;38;5;238;43;7mREBASE 3/4 \e[0;38;5;238;45;7mfeature/polls\e[0;38;5;238;43;7m → \e[0;38;5;238;44;7mdeploy4\e[0;38;5;238;47;7m           ? help \e[0m
-────────────────────────────────────────────────────────────────────────────────────────────────────
+\e[48;5;238;37m \e[0;1;48;5;238;37mGait\e[0;48;5;238;37m  ~/…/Python/DockerTgBot  ⌂ main checkout  \e[0;48;5;238;33mREBASE 3/4 \e[0;48;5;238;35mfeature/polls\e[0;48;5;238;33m → \e[0;48;5;238;34mdeploy4\e[0;48;5;238;37m                  \e[0m
  Editing  bot/polls.py  lines 32–54  (hunk 1 ± 10 lines)
 
    editor   pycharm  (returned immediately, watching file for changes)
@@ -666,8 +646,8 @@
    \e[32m● synced\e[0m 20:41:07   3 saves mirrored into the working tree
    \e[33mconflict markers left in excerpt: 1\e[0m
 
-────────────────────────────────────────────────────────────────────────────────────────────────────
- ⏎ done, apply & clean up excerpt   r reopen editor   x discard edits…   C switch to continue mode
+@footer
+ ⏎ done, apply & clean up excerpt   r reopen editor   x discard edits…   C switch to continue mode   ? help
 </script>
 
 <script type="text/x-ansi" data-id="S12-discard" data-title="Confirm discard" data-description="Review the effect of discarding the editor session." data-keys="enter:back" data-overlay="" data-parent="S12">
@@ -681,8 +661,8 @@
 \e[31m │\e[0m            \e[31m╰────────────╯\e[0m    \e[30;42m┗━━━━━━━━━━━━━━┛\e[0m                             \e[31m│\e[0m
 \e[31m │\e[0m                                                                           \e[31m│\e[0m
 \e[31m └───────────────────────────────────────────────────────────────────────────┘\e[0m
-────────────────────────────────────────────────────────────────────────────────────────────────────
- ←→ move   ⏎ Cancel   esc Cancel
+@footer
+ ←→/tab choose   ⏎/␣ Cancel   esc Cancel
 </script>
 
 <script type="text/x-ansi" data-id="S12a" data-title="Excerpt file in the editor" data-description="Inspect the intact diff3 conflict markers in the editable excerpt." data-keys="" data-syntax="">
@@ -702,8 +682,7 @@
 </script>
 
 <script type="text/x-ansi" data-id="S12-message" data-title="External editor · commit message" data-description="Watch the commit message and metadata file for changes." data-keys="enter:S14 r:S13 x:S12-discard C:S17">
-\e[38;5;238;47;7m \e[0;1;38;5;238;47;7mGait\e[0;38;5;238;47;7m  ~/…/Python/DockerTgBot  ⌂ main checkout  \e[0;38;5;238;43;7mREBASE 3/4 \e[0;38;5;238;45;7mfeature/polls\e[0;38;5;238;43;7m → \e[0;38;5;238;44;7mdeploy4\e[0;38;5;238;47;7m           ? help \e[0m
-────────────────────────────────────────────────────────────────────────────────────────────────────
+\e[48;5;238;37m \e[0;1;48;5;238;37mGait\e[0;48;5;238;37m  ~/…/Python/DockerTgBot  ⌂ main checkout  \e[0;48;5;238;33mREBASE 3/4 \e[0;48;5;238;35mfeature/polls\e[0;48;5;238;33m → \e[0;48;5;238;34mdeploy4\e[0;48;5;238;37m                  \e[0m
  Editing  commit message of \e[33mabc123de\e[0m
 
    editor   pycharm  (returned immediately, watching file for changes)
@@ -714,11 +693,13 @@
    \e[32m● synced\e[0m 20:41:07   3 saves mirrored into the working tree
    \e[33m✎ message edited\e[0m
 
-────────────────────────────────────────────────────────────────────────────────────────────────────
- ⏎ done, apply message   r reopen editor   x discard edits…   C switch to continue mode
+@footer
+ ⏎ done, apply message   r reopen editor   x discard edits…   C switch to continue mode   ? help
 </script>
 
-<script type="text/x-ansi" data-id="S13" data-title="Commit message &amp; metadata file" data-description="Inspect the editable message, author and committer fields." data-keys="s:S12-message" data-sim="s=Simulate editor save">
+<script type="text/x-ansi" data-id="S13" data-title="Commit message &amp; metadata file" data-description="Inspect the editable message, author and committer fields." data-keys="C-x:S14">
+\e[7m GNU nano                                                           .git/.gait/commit-msg.txt       \e[0m
+
 %% Rebasing commit №3 \e[33mabc123deadbeef000010aee123\e[0m %%
 %% from branch '\e[35mfeature/polls\e[0m' onto '\e[34mdeploy4\e[0m' %%
 
@@ -737,9 +718,15 @@ Polls now close after DEFAULT_TIMEOUT seconds.
 | Commit Name   | `Lucky Lucy` |
 | Commit Mail   | `m1-mac-2024._.code@luckydonald.de` |
 | Commit Date   | `2026-11-28 20:40:59 CET` |
+
+@footer
+ ^G Get Help      ^O WriteOut      ^R Read File     ^Y Prev Pg       ^K Cut Text      ^C Cur Pos
+ ^X Exit          ^J Justify       ^W Where is      ^V Next Pg       ^U UnCut Text    ^T To Spell
 </script>
 
-<script type="text/x-ansi" data-id="S13-merge" data-title="Commit message &amp; metadata · merge" data-description="Edit the merge commit message and metadata." data-keys="s:S12-message" data-sim="s=Simulate editor save">
+<script type="text/x-ansi" data-id="S13-merge" data-title="Commit message &amp; metadata · merge" data-description="Edit the merge commit message and metadata." data-keys="C-x:S14">
+\e[7m GNU nano                                                           .git/.gait/commit-msg.txt       \e[0m
+
 %% Merging branch '\e[35mfeature/polls\e[0m' into '\e[34mdeploy4\e[0m' %%
 
 %% Edit commit message and/or metadata below %%
@@ -757,11 +744,14 @@ Polls now close after DEFAULT_TIMEOUT seconds.
 | Commit Name   | `Lucky Lucy` |
 | Commit Mail   | `m1-mac-2024._.code@luckydonald.de` |
 | Commit Date   | `2026-11-28 20:40:59 CET` |
+
+@footer
+ ^G Get Help      ^O WriteOut      ^R Read File     ^Y Prev Pg       ^K Cut Text      ^C Cur Pos
+ ^X Exit          ^J Justify       ^W Where is      ^V Next Pg       ^U UnCut Text    ^T To Spell
 </script>
 
 <script type="text/x-ansi" data-id="S14" data-title="Commit message preview" data-description="See pending message and date changes on the conflict overview." data-keys="enter:S08 o:S07 e:S13 C:S17 A:S28 n:S06-blocked">
-\e[38;5;238;47;7m \e[0;1;38;5;238;47;7mGait\e[0;38;5;238;47;7m  ~/…/Python/DockerTgBot  ⌂ main checkout  \e[0;38;5;238;43;7mREBASE 3/4 \e[0;38;5;238;45;7mfeature/polls\e[0;38;5;238;43;7m → \e[0;38;5;238;44;7mdeploy4\e[0;38;5;238;47;7m           ? help \e[0m
-────────────────────────────────────────────────────────────────────────────────────────────────────
+\e[48;5;238;37m \e[0;1;48;5;238;37mGait\e[0;48;5;238;37m  ~/…/Python/DockerTgBot  ⌂ main checkout  \e[0;48;5;238;33mREBASE 3/4 \e[0;48;5;238;35mfeature/polls\e[0;48;5;238;33m → \e[0;48;5;238;34mdeploy4\e[0;48;5;238;37m                  \e[0m
  CONFLICT   rebase commit 3 of 4          \e[35mfeature/polls (branch)\e[0m  ──onto──▶  \e[34mdeploy4 (main)\e[0m
 
  Commit    \e[33mabc123de\e[0m   [bot] polls: Added timeout.            \e[33m✎ message edited\e[0m
@@ -770,17 +760,16 @@ Polls now close after DEFAULT_TIMEOUT seconds.
 </script>
 
 <script type="text/x-ansi" data-id="S16" data-title="Repo file viewer" data-description="Read a file directly from the checkout." data-keys="E:S12 d:S09" data-syntax="">
-\e[38;5;238;47;7m \e[0;1;38;5;238;47;7mGait\e[0;38;5;238;47;7m  ~/…/Python/DockerTgBot  ⌂ main checkout  \e[0;38;5;238;43;7mREBASE 3/4 \e[0;38;5;238;45;7mfeature/polls\e[0;38;5;238;43;7m → \e[0;38;5;238;44;7mdeploy4\e[0;38;5;238;47;7m           ? help \e[0m
-────────────────────────────────────────────────────────────────────────────────────────────────────
+\e[48;5;238;37m \e[0;1;48;5;238;37mGait\e[0;48;5;238;37m  ~/…/Python/DockerTgBot  ⌂ main checkout  \e[0;48;5;238;33mREBASE 3/4 \e[0;48;5;238;35mfeature/polls\e[0;48;5;238;33m → \e[0;48;5;238;34mdeploy4\e[0;48;5;238;37m                  \e[0m
  bot/main.py   (unchanged in this commit)                                          line 1 / 212
 
    1  \e[95mimport\e[0m asyncio
    2  \e[95mfrom\e[0m bot.polls \e[95mimport\e[0m \e[36mcreate_poll\e[0m
    3
    …
-────────────────────────────────────────────────────────────────────────────────────────────────────
- ↑↓ PgUp/PgDn scroll   g/G top/bottom   / search   h syntax highlighting
- E open in editor   d diff view (if changed)   esc back
+@footer
+ ↑↓/PgUp/PgDn scroll   g/G top/bottom   / search   h syntax highlighting
+ E open in editor   d diff view (if changed)   esc back   ? help
 </script>
 
 <script type="text/x-ansi" data-id="S17" data-title="Switching to continue mode" data-description="Read the terminal handoff for external resolution." data-keys="c:S18 r:S19 a:S28" data-sim="c=Run gait continue|r=Run gait resolve|a=Run gait abort">
@@ -825,7 +814,7 @@ exit code 0
  │    Abort operation (restore bak tag)                            │
  │    Ignore for now                                               │
  └─────────────────────────────────────────────────────────────────┘
-────────────────────────────────────────────────────────────────────────────────────────────────────
+@footer
   ↑↓ choose   ⏎ select   esc ignore
 </script>
 
@@ -841,8 +830,7 @@ exit code 2
 </script>
 
 <script type="text/x-ansi" data-id="S20" data-title="Recent commits" data-description="Review selected commits and available batch actions." data-keys="R:S21-file P:S22 O:S22a enter:S01a-detail b:S20a">
-\e[38;5;238;47;7m \e[0;1;38;5;238;47;7mGait\e[0;38;5;238;47;7m  ~/…/Python/DockerTgBot  \e[0;1;38;5;238;47;7m⌂ worktree DTB-polls\e[0;38;5;238;47;7m  ⎇ \e[0;38;5;238;45;7mfeature/polls (branch)\e[0;38;5;238;47;7m               ? help  \e[0m
-────────────────────────────────────────────────────────────────────────────────────────────────────
+\e[48;5;238;37m \e[0;1;48;5;238;37mGait\e[0;48;5;238;37m  ~/…/Python/DockerTgBot  \e[0;1;48;5;238;37m⌂ worktree DTB-polls\e[0;48;5;238;37m  ⎇ \e[0;48;5;238;35mfeature/polls (branch)\e[0;48;5;238;37m                       \e[0m
  Recent commits   ⎇ \e[35mfeature/polls\e[0m ▾                                         / filter   3 selected
 
    sel  sha     date         author       message
@@ -852,14 +840,13 @@ exit code 2
    [ ]  \e[33mc0ffee\e[0m  11-19 17:55  Lucky Lucy   [bot] polls: Added poll model.
   ── \e[34mdeploy4 (main)\e[0m ─────────────────────────────────────────────────────────────────
 \e[2m   [ ]  \e[0;2;33m9f8e7d\e[0;2m  11-27 09:12  Lucky Lucy   [bot] Fixed /start for groups.                            \e[0m
-────────────────────────────────────────────────────────────────────────────────────────────────────
- space select   R rename selected   P cherry-pick selected…   O cherry-pick to other repo… (S22a)
- ⏎ details (S01a)   b branch   / filter   esc back
+@footer
+ ␣ select   R rename selected   P cherry-pick selected…   O cherry-pick to other repo…
+ ⏎ details   b branch   / filter   esc back   ? help
 </script>
 
 <script type="text/x-ansi" data-id="S20a" data-title="Commits with a merge" data-description="Inspect the commits brought in by an expanded merge." data-keys="P:S22 O:S22a enter:S01a-detail">
-\e[38;5;238;47;7m \e[0;1;38;5;238;47;7mGait\e[0;38;5;238;47;7m  ~/…/Python/DockerTgBot  ⌂ main checkout  ⎇ \e[0;38;5;238;44;7mdeploy4 (main)\e[0;38;5;238;47;7m                            ? help  \e[0m
-────────────────────────────────────────────────────────────────────────────────────────────────────
+\e[48;5;238;37m \e[0;1;48;5;238;37mGait\e[0;48;5;238;37m  ~/…/Python/DockerTgBot  ⌂ main checkout  ⎇ \e[0;48;5;238;34mdeploy4 (main)\e[0;48;5;238;37m                                    \e[0m
  Recent commits   ⎇ \e[34mdeploy4\e[0m ▾                                                          0 selected
 
    sel  sha       date         message
@@ -870,8 +857,8 @@ exit code 2
    [ ]  \e[35m│\e[0m … 10 more
 \e[2m   [ ]  ▸ \e[0;2;33m3e3e3e\e[0;2m  10-12 08:00  Merge branch '\e[0;2;35mbase/base\e[0;2m' into \e[0;2;34mdeploy4\e[0;2m          5 commits from \e[0;2;35mbase/base\e[0m
    [ ]  \e[33m2f2f2f\e[0m    10-11 17:21  [bot] Added /help.
-────────────────────────────────────────────────────────────────────────────────────────────────────
- ←→ collapse/expand merge   space select   P cherry-pick…   O to other repo…   ⏎ details   esc back
+@footer
+ ←→ collapse/expand merge   ␣ select   P cherry-pick…   O to other repo…   ⏎ details   esc back   ? help
 </script>
 
 <script type="text/x-ansi" data-id="S21-file" data-title="Batch rename · editor file" data-description="Edit selected commit messages below stable SHA markers." data-keys="s:S21" data-sim="s=Simulate editor save">
@@ -900,7 +887,7 @@ ai: updated prompt
 
    \e[32m✓\e[0m backup tag bak/\e[33mfeed42e1\e[0m… first
    ! \e[33mabc123\e[0m is pushed to origin, a force-push is needed afterwards
-────────────────────────────────────────────────────────────────────────────────────────────────────
+@footer
  ⏎ rewrite…   e edit again   esc cancel
 </script>
 
@@ -915,90 +902,84 @@ ai: updated prompt
 \e[31m │\e[0m            \e[31m╰────────────╯\e[0m    \e[30;42m┗━━━━━━━━━━━━━━┛\e[0m                             \e[31m│\e[0m
 \e[31m │\e[0m                                                                           \e[31m│\e[0m
 \e[31m └───────────────────────────────────────────────────────────────────────────┘\e[0m
-────────────────────────────────────────────────────────────────────────────────────────────────────
- ←→ move   ⏎ Cancel   esc Cancel
+@footer
+ ←→/tab choose   ⏎/␣ Cancel   esc Cancel
 </script>
 
 <script type="text/x-ansi" data-id="S22" data-title="Cherry-pick" data-description="Review the target, order and conflict mode." data-keys="enter:S05-cherry" data-overlay="" data-parent="S20">
- ┌ Cherry-pick 2 commits ──────────────────────────────────────────┐
- │                                                                 │
- │\e[48;5;24m  onto     • \e[0;34;48;5;24mdeploy4 (main)\e[0;48;5;24m                       ⏎ change       \e[0m│
- │                                                                 │
- │  order    1  \e[33mc0ffee\e[0m  [bot] polls: Added poll model.             │
- │           2  \e[33mabc123\e[0m  [bot] polls: Added timeout.                │
- │                                                                 │
- │  On conflicts  (•) direct editor   ( ) continue mode            │
- └─────────────────────────────────────────────────────────────────┘
-────────────────────────────────────────────────────────────────────────────────────────────────────
-  ⏎ start   ⇧↑↓ reorder   ←→ conflict mode   esc cancel
+ ┌ Cherry-pick 2 commits ─────────────────────────────────────────────────────┐
+ │ {{0}} Onto     {{cherry-branch}}                                           │
+ │                                                                            │
+ │   Order    {{order1}}                                                      │
+ │            {{order2}}                                                      │
+ │                                                                            │
+ │   On conflicts  {{cherry-conflict}}                                        │
+ │ {{1}} ➤ Start cherry-pick                                                  │
+ └────────────────────────────────────────────────────────────────────────────┘
+@footer
+ ↑↓ move   ⏎ {{primary}}   {{edit-alias}}⇧↑↓ reorder   ←→ conflict mode   esc cancel
 </script>
 
-<script type="text/x-ansi" data-id="S22a" data-title="Cherry-pick to another repo" data-description="Choose a remote, local repository or a new path." data-keys="enter:S05-cherry down:S30" data-overlay="" data-parent="S20" data-sim="down=Simulate moving to the path entry and choosing it">
- ┌ Cherry-pick 2 commits to another repo ──────────────────────────────────┐
- │                                                                         │
- │\e[48;5;24m  target   • \e[0;35;48;5;24mbase/base\e[0;48;5;24m                 remote 'base' of this repo        \e[0m│
- │             ~/Documents/programming/base       local path, last used    │
- │             + other path or URL…      (S30)                             │
- │                                                                         │
- │  branch     \e[34mbase   (dest.)\e[0m            ⏎ change                          │
- │  apply as   patches, authorship and dates kept                          │
- │                                                                         │
- │  order      1  \e[33mabc123\e[0m  [bot] polls: Added timeout.                      │
- │             2  \e[33m7e7e7e\e[0m  bak-push: Allow a tag argument.                  │
- │                                                                         │
- │  afterwards (•) ask to push   ( ) keep as local branch only             │
- │  On conflicts  (•) direct editor   ( ) continue mode                    │
- └─────────────────────────────────────────────────────────────────────────┘
-────────────────────────────────────────────────────────────────────────────────────────────────────
-  ↑↓ move   ⏎ choose / start   ⇧↑↓ reorder   esc cancel
+<script type="text/x-ansi" data-id="S22a" data-title="Cherry-pick to another repo" data-description="Choose a remote, local repository or a new path." data-keys="enter:S05-cherry" data-overlay="" data-parent="S20">
+ ┌ Cherry-pick 2 commits to another repo ─────────────────────────────────────┐
+ │ {{0}} target   {{repo}}                                                    │
+ │ {{1}}          ~/Documents/programming/base   local path, last used        │
+ │ {{2}}          + other path or URL…                                        │
+ │ {{3}} branch   {{cherry-branch}}                                           │
+ │   Apply as patches, authorship and dates kept                              │
+ │                                                                            │
+ │   Order    {{order1}}                                                      │
+ │            {{order2}}                                                      │
+ │   Afterwards   (•) ask to push   ( ) keep as local branch only             │
+ │   On conflicts  {{cherry-conflict}}                                        │
+ │ {{4}} ➤ Start cherry-pick                                                  │
+ └────────────────────────────────────────────────────────────────────────────┘
+@footer
+ ↑↓ move   ⏎ {{primary}}   {{edit-alias}}⇧↑↓ reorder   ←→ conflict mode   esc cancel
 </script>
 
 <script type="text/x-ansi" data-id="S05-cherry" data-title="Progress · cherry-pick" data-description="Follow the first of two cherry-picks." data-keys="C:S17 A:S29 c:S06 d:S26" data-sim="c=Simulate conflict|d=Simulate clean finish">
-\e[38;5;238;47;7m \e[0;1;38;5;238;47;7mGait\e[0;38;5;238;47;7m  ~/…/Python/DockerTgBot  ⌂ main checkout  \e[0;38;5;238;43;7mCHERRY-PICK 1/2 \e[0;38;5;238;45;7mfeature/polls\e[0;38;5;238;43;7m → \e[0;38;5;238;44;7mdeploy4\e[0;38;5;238;47;7m         ? help\e[0m
-────────────────────────────────────────────────────────────────────────────────────────────────────
+\e[48;5;238;37m \e[0;1;48;5;238;37mGait\e[0;48;5;238;37m  ~/…/Python/DockerTgBot  ⌂ main checkout  \e[0;48;5;238;33mCHERRY-PICK 1/2 \e[0;48;5;238;35mfeature/polls\e[0;48;5;238;33m → \e[0;48;5;238;34mdeploy4\e[0;48;5;238;37m             \e[0m
  Cherry-picking 2 commits onto \e[34mdeploy4\e[0m
 
  \e[33m⟳\e[0m  1/2  \e[33mc0ffee\e[0m  [bot] polls: Added poll model.
     2/2  \e[33mabc123\e[0m  [bot] polls: Added timeout.
-────────────────────────────────────────────────────────────────────────────────────────────────────
- C pause + continue mode   A abort…
+@footer
+ C pause + continue mode   A abort…   ? help
 </script>
 
 <script type="text/x-ansi" data-id="S23" data-title="Fetch all" data-description="Review changes and failures across remotes." data-keys="enter:S23a p:S24 r:S23-error">
-\e[38;5;238;47;7m \e[0;1;38;5;238;47;7mGait\e[0;38;5;238;47;7m  ~/…/Python/DockerTgBot  ⌂ main checkout  \e[0;38;5;238;43;7mFETCH\e[0;38;5;238;47;7m                                        ? help \e[0m
-────────────────────────────────────────────────────────────────────────────────────────────────────
+\e[48;5;238;37m \e[0;1;48;5;238;37mGait\e[0;48;5;238;37m  ~/…/Python/DockerTgBot  ⌂ main checkout  \e[0;48;5;238;33mFETCH\e[0;48;5;238;37m                                               \e[0m
  \e[37;48;5;16mgit fetch --all\e[0m
 
 \e[48;5;24m • \e[0;32;48;5;24m✓\e[0;48;5;24m origin   3 new commits on \e[0;34;48;5;24mdeploy4\e[0;48;5;24m, new branch \e[0;35;48;5;24mfeature/rss\e[0;48;5;24m                                      \e[0m
    \e[32m✓\e[0m base     \e[35mbase/base\e[0m \e[33m1f0f536\e[0m → \e[33me737db2\e[0m
    \e[31m✗\e[0m empty    could not resolve host
 
-────────────────────────────────────────────────────────────────────────────────────────────────────
- ↑↓ move   ⏎ show changes / error   r raw output   p pull now   esc back
+@footer
+ ↑↓ move   ⏎ show changes / error   r raw output   p pull now   esc back   ? help
 </script>
 
 <script type="text/x-ansi" data-id="S23-error" data-title="Fetch all · raw error" data-description="Inspect the example failure from the empty remote." data-keys="" data-overlay="" data-parent="S23">
  ┌ Fetch output · empty ───┐
  │ could not resolve host  │
  └─────────────────────────┘
-────────────────────────────────────────────────────────────────────────────────────────────────────
+@footer
   esc close
 </script>
 
 <script type="text/x-ansi" data-id="S23a" data-title="Fetched changes" data-description="Drill into the new commits on the selected remote." data-keys="enter:S01a">
-\e[38;5;238;47;7m \e[0;1;38;5;238;47;7mGait\e[0;38;5;238;47;7m  ~/…/Python/DockerTgBot  ⌂ main checkout  \e[0;38;5;238;43;7mFETCH\e[0;38;5;238;47;7m                                        ? help \e[0m
-────────────────────────────────────────────────────────────────────────────────────────────────────
+\e[48;5;238;37m \e[0;1;48;5;238;37mGait\e[0;48;5;238;37m  ~/…/Python/DockerTgBot  ⌂ main checkout  \e[0;48;5;238;33mFETCH\e[0;48;5;238;37m                                               \e[0m
  origin: fetched changes
 
 \e[48;5;24m • \e[0;34;48;5;24mdeploy4\e[0;48;5;24m          3 new commits   \e[0;33;48;5;24m9f8e7d\e[0;48;5;24m → \e[0;33;48;5;24m7a7a7a\e[0;48;5;24m                                                 \e[0m
    \e[35mfeature/rss\e[0m      new branch      2 commits
-────────────────────────────────────────────────────────────────────────────────────────────────────
- ↑↓ move   ⏎ commits (S01a)   esc back
+@footer
+ ↑↓ move   ⏎ commits   esc back   ? help
 </script>
 
 <script type="text/x-ansi" data-id="S24" data-title="Pull" data-description="Compare pull strategies and the fast-forward rejection." data-keys="enter:S05">
-\e[38;5;238;47;7m \e[0;1;38;5;238;47;7mGait\e[0;38;5;238;47;7m  ~/…/Python/DockerTgBot  ⌂ main checkout  ⎇ \e[0;38;5;238;44;7mdeploy4 (main)\e[0;38;5;238;47;7m                            ? help  \e[0m
-────────────────────────────────────────────────────────────────────────────────────────────────────
+\e[48;5;238;37m \e[0;1;48;5;238;37mGait\e[0;48;5;238;37m  ~/…/Python/DockerTgBot  ⌂ main checkout  ⎇ \e[0;48;5;238;34mdeploy4 (main)\e[0;48;5;238;37m                                    \e[0m
  \e[37;48;5;16mgit pull\e[0m   \e[34morigin/deploy4\e[0m → \e[34mdeploy4\e[0m
 
    incoming   3 commits    \e[33m7a7a7a\e[0m  [bot] Added /rss.
@@ -1011,27 +992,26 @@ ai: updated prompt
 \e[2m   Fast-forward only                                                                                \e[0m
 
    ai/prompt.md auto-resolve applies, other conflicts go to the conflict resolve mode.
-────────────────────────────────────────────────────────────────────────────────────────────────────
+@footer
 \e[97;41m ! Fast-forward only is not possible: \e[0;34;41mdeploy4\e[0;97;41m and \e[0;34;41morigin/deploy4\e[0;97;41m diverged (1 local, 3 incoming).    \e[0m
- ⏎ pull   ↑↓ strategy   esc cancel
+ ⏎ pull   ↑↓ strategy   esc cancel   ? help
 </script>
 
-<script type="text/x-ansi" data-id="S25" data-title="Branch cleanup" data-description="Review the actions performed after a successful operation." data-keys="q:S01">
-\e[38;5;238;47;7m \e[0;1;38;5;238;47;7mGait\e[0;38;5;238;47;7m  ~/…/Python/DockerTgBot  ⌂ main checkout  ⎇ \e[0;38;5;238;44;7mdeploy4 (main)\e[0;38;5;238;47;7m  paseo \e[0;32;47;7m✓\e[0;38;5;238;47;7m                   ? help  \e[0m
-────────────────────────────────────────────────────────────────────────────────────────────────────
+<script type="text/x-ansi" data-id="S25" data-title="Branch cleanup" data-description="Review the actions performed after a successful operation." data-keys="enter:S01 y:S01 n:S01 q:S01">
+\e[48;5;238;37m \e[0;1;48;5;238;37mGait\e[0;48;5;238;37m  ~/…/Python/DockerTgBot  ⌂ main checkout  ⎇ \e[0;48;5;238;34mdeploy4 (main)\e[0;48;5;238;37m  \e[32mpaseo ✓\e[37m                           \e[0m
  Branch cleanup   \e[35mfeature/polls\e[0m  (fully merged into \e[34mdeploy4\e[0m \e[32m✓\e[0m)
 
-\e[1;48;5;24m • 1/4  Archive paseo workspace "polls"                                                             \e[0m
+ {{0}} 1/4  Archive paseo workspace "polls"
         Its 2 agents get stopped, chat history stays and the workspace can be restored in paseo.
 
-   2/4  Remove git worktree ../DTB-polls
+ {{1}} 2/4  Remove git worktree ../DTB-polls
         Deletes the directory. Clean, no untracked files, nothing is lost.
-   3/4  Delete branch \e[35mfeature/polls\e[0m
+ {{2}} 3/4  Delete branch feature/polls
         Local branch only, all commits are in \e[34mdeploy4\e[0m, the bak/\e[33mfeed42e1\e[0m… tag stays.
-   4/4  Remove \e[37;48;5;16m.git/.gait/\e[0m state of this operation
+ {{3}} 4/4  Remove .git/.gait/ state of this operation
         Excerpts, symlinks in \e[37;48;5;16m.git/.gait/tmp/\e[0m, commit-msg.txt, state.json.
-────────────────────────────────────────────────────────────────────────────────────────────────────
- y archive   n skip   q stop cleanup
+@footer
+ ⏎/y {{primary}}   n skip   q stop cleanup
 </script>
 
 <script type="text/x-ansi" data-id="S26" data-title="Result summary" data-description="Review the operation summary and continue to cleanup." data-keys="enter:S25" data-overlay="" data-parent="S05">
@@ -1039,13 +1019,13 @@ ai: updated prompt
  │                                                                 │
  │  \e[32m✓\e[0m \e[35mfeature/polls\e[0m rebased onto \e[34mdeploy4\e[0m (4 commits)               │
  │  \e[32m✓\e[0m \e[34mdeploy4\e[0m fast-forwarded \e[33m9f8e7d\e[0m → \e[33m6f6f6f\e[0m                       │
- │    ai/prompt.md auto-merged in 2 commits                        │
- │    1 conflict resolved manually (\e[33mabc123de\e[0m)                      │
- │    backup: bak/\e[33mfeed42e1\e[0m…                                        │
+ │  \e[32m✓\e[39m ai/prompt.md auto-merged in 2 commits                        │
+ │  \e[32m✓\e[39m 1 conflict resolved manually (\e[33mabc123de\e[0m)                      │
+ │  \e[32m✓\e[39m backup: bak/\e[33mfeed42e1\e[0m…                                        │
  │                                                                 │
  └─────────────────────────────────────────────────────────────────┘
-────────────────────────────────────────────────────────────────────────────────────────────────────
-  ⏎ continue to cleanup (S25)   p push \e[34mdeploy4\e[0m   esc menu
+@footer
+  ⏎ continue to cleanup   p push \e[34mdeploy4\e[0m   esc menu
 </script>
 
 <script type="text/x-ansi" data-id="S26-failure" data-title="Result summary · aborted" data-description="Show the restored branch and backup after an abort." data-keys="esc:S01" data-overlay="" data-parent="S05">
@@ -1054,7 +1034,7 @@ ai: updated prompt
 \e[31m │\e[0m  \e[31m✗\e[0m rebase aborted, \e[35mfeature/polls\e[0m restored from bak/\e[33mfeed42e1\e[0m… \e[31m│\e[0m
 \e[31m │\e[0m                                                              \e[31m│\e[0m
 \e[31m └──────────────────────────────────────────────────────────────┘\e[0m
-────────────────────────────────────────────────────────────────────────────────────────────────────
+@footer
   esc menu
 </script>
 
@@ -1062,7 +1042,7 @@ ai: updated prompt
  ┌ Keys ───────────────────────────────────────────────────────────┐
  │  global       ?  help     esc  back     q  quit                 │
  │  lists        ↑↓ 3 lines   PgUp/PgDn page   End follow          │
- │               space  select    /  filter    tab  mode           │
+ │               ␣  select    /  filter    tab  mode               │
  │  diff viewer  ↑↓ / F7 / ⇧F7   next / previous hunk              │
  │               ⏎  resolve…   1 main side   2 branch side         │
  │               3  both, main first   4  both, branch first       │
@@ -1070,10 +1050,10 @@ ai: updated prompt
  │               u  undo   h  syntax highlighting                  │
  │  conflict     n  continue operation    C  continue mode         │
  │               e  commit message        A  abort                 │
- │  progress     space  pause    C  pause + continue mode          │
+ │  progress     ␣  pause    C  pause + continue mode              │
  │  path picker  tab  complete   ⏎  take   ⇧⏎  submit              │
  └─────────────────────────────────────────────────────────────────┘
-────────────────────────────────────────────────────────────────────────────────────────────────────
+@footer
   esc close
 </script>
 
@@ -1081,7 +1061,7 @@ ai: updated prompt
  ┌ Keys ───────────────────────────────────────────────────────────────┐
  │  global       ?  help     esc  back     q  quit                     │
  │  lists        ↑↓ 3 lines   PgUp/PgDn page   End follow              │
- │               space  select    /  filter    tab  mode               │
+ │               ␣  select    /  filter    tab  mode                   │
  │  diff viewer  ↑↓ / F7 / ⇧F7   next / previous hunk                  │
  │               ⏎  resolve…   1 \e[34mdeploy4\e[0m   2 \e[35mfeature/polls\e[0m             │
  │               3  both, \e[34mdeploy4\e[0m first   4  both, \e[35mfeature/polls\e[0m first │
@@ -1089,10 +1069,10 @@ ai: updated prompt
  │               u  undo   h  syntax highlighting                      │
  │  conflict     n  continue operation    C  continue mode             │
  │               e  commit message        A  abort                     │
- │  progress     space  pause    C  pause + continue mode              │
+ │  progress     ␣  pause    C  pause + continue mode                  │
  │  path picker  tab  complete   ⏎  take   ⇧⏎  submit                  │
  └─────────────────────────────────────────────────────────────────────┘
-────────────────────────────────────────────────────────────────────────────────────────────────────
+@footer
   esc close
 </script>
 
@@ -1103,12 +1083,12 @@ ai: updated prompt
 \e[31m │\e[0m  \e[34mdeploy4\e[0m is untouched. Manual resolutions so far are lost.      \e[31m│\e[0m
 \e[31m │\e[0m                                                                 \e[31m│\e[0m
 \e[31m │\e[0m            \e[31m╭────────────╮\e[0m    \e[30;42m┏━━━━━━━━━━━━━━┓\e[0m                   \e[31m│\e[0m
-\e[31m │\e[0m            \e[31m│   Abort    │\e[0m    \e[30;42m┃  ● Cancel    ┃\e[0m                   \e[31m│\e[0m
+\e[31m │\e[0m            \e[31m│    Abort   │\e[0m    \e[30;42m┃  ● Cancel    ┃\e[0m                   \e[31m│\e[0m
 \e[31m │\e[0m            \e[31m╰────────────╯\e[0m    \e[30;42m┗━━━━━━━━━━━━━━┛\e[0m                   \e[31m│\e[0m
 \e[31m │\e[0m                                                                 \e[31m│\e[0m
 \e[31m └─────────────────────────────────────────────────────────────────┘\e[0m
-────────────────────────────────────────────────────────────────────────────────────────────────────
- ←→ move   ⏎ Cancel   esc Cancel
+@footer
+ ←→/tab choose   ⏎/␣ Cancel   esc Cancel
 </script>
 
 <script type="text/x-ansi" data-id="S29" data-title="Confirm dialog" data-description="Review the destructive action with Cancel selected." data-keys="enter:back left:S29-abort" data-overlay="" data-parent="S05">
@@ -1118,12 +1098,12 @@ ai: updated prompt
 \e[31m │\e[0m  \e[34mdeploy4\e[0m is untouched. Manual resolutions so far are lost.      \e[31m│\e[0m
 \e[31m │\e[0m                                                                 \e[31m│\e[0m
 \e[31m │\e[0m            \e[31m╭────────────╮\e[0m    \e[30;42m┏━━━━━━━━━━━━━━┓\e[0m                   \e[31m│\e[0m
-\e[31m │\e[0m            \e[31m│   Abort    │\e[0m    \e[30;42m┃  ● Cancel    ┃\e[0m                   \e[31m│\e[0m
+\e[31m │\e[0m            \e[31m│    Abort   │\e[0m    \e[30;42m┃  ● Cancel    ┃\e[0m                   \e[31m│\e[0m
 \e[31m │\e[0m            \e[31m╰────────────╯\e[0m    \e[30;42m┗━━━━━━━━━━━━━━┛\e[0m                   \e[31m│\e[0m
 \e[31m │\e[0m                                                                 \e[31m│\e[0m
 \e[31m └─────────────────────────────────────────────────────────────────┘\e[0m
-────────────────────────────────────────────────────────────────────────────────────────────────────
- ←→ move   ⏎ Cancel   esc Cancel
+@footer
+ ←→/tab choose   ⏎/␣ Cancel   esc Cancel
 </script>
 
 <script type="text/x-ansi" data-id="S29-abort" data-title="Confirm dialog · Abort selected" data-description="Switch to the destructive choice and preview the aborted result." data-keys="enter:S26-failure right:S29" data-overlay="" data-parent="S05">
@@ -1137,8 +1117,8 @@ ai: updated prompt
 \e[31m │\e[0m            \e[97;41m┗━━━━━━━━━━━━┛\e[0m    \e[32m╰──────────────╯\e[0m                   \e[31m│\e[0m
 \e[31m │\e[0m                                                                 \e[31m│\e[0m
 \e[31m └─────────────────────────────────────────────────────────────────┘\e[0m
-────────────────────────────────────────────────────────────────────────────────────────────────────
- ←→ move   ⏎ Abort   esc Cancel
+@footer
+ ←→/tab choose   ⏎/␣ Abort   esc Cancel
 </script>
 
 <script type="text/x-ansi" data-id="S30" data-title="Path picker" data-description="Preview matching local paths and how to submit a selection." data-keys="enter:S30-taken S-enter:back tab:S30" data-overlay="" data-parent="S22a">
@@ -1147,10 +1127,10 @@ ai: updated prompt
  │ ─────────────────────────────────────────────────────────────────────── │
  │\e[48;5;24m •  \e[0;1;48;5;24mba\e[0;48;5;24mse/                    git repo \e[0;32;48;5;24m✓\e[0;48;5;24m  branch mane                     \e[0m│
  │    \e[1mba\e[0msh-scripts/            git repo \e[32m✓\e[0m  branch main                     │
-\e[2m │    Python/DockerTgBot-bak/  not a git repo                              │\e[0m
+ │\e[2m    Python/DockerTgBot-bak/  not a git repo\e[22m                              │
  │                                                                         │
  └─────────────────────────────────────────────────────────────────────────┘
-────────────────────────────────────────────────────────────────────────────────────────────────────
+@footer
   type to filter   tab complete   ↑↓ choose   ⏎ take into path   ⇧⏎ submit   esc cancel
 </script>
 
@@ -1160,12 +1140,197 @@ ai: updated prompt
  │ ─────────────────────────────────────────────────────────────────────── │
  │\e[48;5;24m •  \e[0;1;48;5;24mba\e[0;48;5;24mse/                    git repo \e[0;32;48;5;24m✓\e[0;48;5;24m  branch mane                     \e[0m│
  │    \e[1mba\e[0msh-scripts/            git repo \e[32m✓\e[0m  branch main                     │
-\e[2m │    Python/DockerTgBot-bak/  not a git repo                              │\e[0m
+ │\e[2m    Python/DockerTgBot-bak/  not a git repo\e[22m                              │
  │                                                                         │
  └─────────────────────────────────────────────────────────────────────────┘
-────────────────────────────────────────────────────────────────────────────────────────────────────
+@footer
   type to filter   tab complete   ↑↓ choose   ⏎ take into path   ⇧⏎ submit   esc cancel
 </script>
+
+<script type="text/x-ansi" data-id="S03-branch" data-title="Choose branch to merge" data-description="Choose a branch for this sample operation." data-keys="" data-overlay="" data-parent="S03">
+ ┌ Choose branch to merge ───────────────────────┐
+ │ {{0}} \e[35mfeature/polls (branch)\e[0m                  │
+ │ {{1}} \e[35mfix/login (branch)\e[0m                      │
+ │ {{2}} \e[35mbase/base (branch)\e[0m                      │
+ └───────────────────────────────────────────────┘
+@footer
+ ↑↓ choose   ⏎ select   esc cancel
+</script>
+
+<script type="text/x-ansi" data-id="S03-main" data-title="Choose main branch" data-description="Choose a branch for this sample operation." data-keys="" data-overlay="" data-parent="S03">
+ ┌ Choose main branch ───────────────────────────┐
+ │ {{0}} \e[34mdeploy4 (main)\e[0m                          │
+ │ {{1}} mane (destination)                      │
+ │ {{2}} main (destination)                      │
+ └───────────────────────────────────────────────┘
+@footer
+ ↑↓ choose   ⏎ select   esc cancel
+</script>
+
+<script type="text/x-ansi" data-id="S22-target" data-title="Choose cherry-pick destination" data-description="Choose a branch for this sample operation." data-keys="" data-overlay="" data-parent="S22">
+ ┌ Choose cherry-pick destination ───────────────┐
+ │ {{0}} \e[34mdeploy4 (main)\e[0m                          │
+ │ {{1}} mane (destination)                      │
+ │ {{2}} main (destination)                      │
+ └───────────────────────────────────────────────┘
+@footer
+ ↑↓ choose   ⏎ select   esc cancel
+</script>
+
+<script type="text/x-ansi" data-id="S22a-branch" data-title="Choose target branch" data-description="Choose a branch for this sample operation." data-keys="" data-overlay="" data-parent="S22a">
+ ┌ Choose target branch ─────────────────────────┐
+ │ {{0}} \e[34mbase (dest.)\e[0m                            │
+ │ {{1}} mane (dest.)                            │
+ │ {{2}} main (dest.)                            │
+ └───────────────────────────────────────────────┘
+@footer
+ ↑↓ choose   ⏎ select   esc cancel
+</script>
+
+<script type="text/x-ansi" data-id="S06-resolved" data-title="Conflict overview · resolved" data-description="Review the resolved files and continue the rebase." data-keys="enter:S08-resolved o:S07 e:S13 C:S17 A:S28 n:S05">
+\e[48;5;238;37m \e[0;1;48;5;238;37mGait\e[0;48;5;238;37m  ~/…/Python/DockerTgBot  ⌂ main checkout  \e[0;48;5;238;33mREBASE 3/4 \e[0;48;5;238;35mfeature/polls\e[0;48;5;238;33m → \e[0;48;5;238;34mdeploy4\e[0;48;5;238;37m                  \e[0m
+ CONFLICT   rebase commit 3 of 4          \e[35mfeature/polls (branch)\e[0m  ──onto──▶  \e[34mdeploy4 (main)\e[0m
+
+ Commit    \e[33mabc123de\e[0m   [bot] polls: Added timeout.
+ Author    Lucky Lucy · 2026-11-20 14:02 CET
+
+ Files of this commit                                         \e[32m4 ✓\e[0m
+   bot/polls.py \e[32m✓\e[0m             \e[32mresolved manually\e[39m
+   tests/test_polls.py \e[32m✓\e[0m      \e[32mresolved manually\e[39m
+   ai/prompt.md \e[32m✓\e[0m             \e[2mauto-merged: \e[0;2;34mdeploy4\e[0;2m version + 1 prompt appended                      \e[0m
+   bot/settings.py \e[32m✓\e[0m          \e[2mapplied cleanly\e[0m
+
+@footer
+ ⏎ browse files   o original commit diff   e edit message
+ C continue mode   A abort…   \e[1;32mn continue rebase\e[0m   ↑↓/PgUp/PgDn scroll   ? help
+</script>
+
+<script type="text/x-ansi" data-id="S09-second" data-title="Diff file viewer · bot/polls.py hunk 2" data-description="Inspect the next open hunk in the resolution sample." data-keys="enter:S09a 1:S10 2:S10 3:S10 4:S10 e:S12 A:S11 E:S12" data-syntax="">
+\e[48;5;238;37m \e[0;1;48;5;238;37mGait\e[0;48;5;238;37m  ~/…/Python/DockerTgBot  ⌂ main checkout  \e[0;48;5;238;33mREBASE 3/4 \e[0;48;5;238;35mfeature/polls\e[0;48;5;238;33m → \e[0;48;5;238;34mdeploy4\e[0;48;5;238;37m                  \e[0m
+ bot/polls.py \e[31m✗\e[0m     hunk 2 of 2
+
+\e[1;34m     ┌─ hunk 2 ── deploy4 (main) ───────────────────────────                                        \e[0m
+  58 \e[1;34m│\e[0;48;5;52m -     \e[0;95;48;5;52mreturn\e[0;48;5;52m poll                                                           \e[0m
+  58 \e[1;34m│\e[0;48;5;22m +     \e[0;95;48;5;22mreturn\e[0;48;5;22m poll.refresh()                                                 \e[0m
+\e[1;35m     ├─ feature/polls (branch) ──────────────────────────────────                                   \e[0m
+  58 \e[1;35m│\e[0;48;5;22m +     \e[0;95;48;5;22mreturn\e[0;48;5;22m poll if poll.active else None                                  \e[0m
+\e[1;35m     └──────────────────────────────────────────────────────────                                    \e[0m
+@footer
+↑↓/F7 hunk   ⏎ resolve…   1 \e[34mdeploy4\e[0m   2 \e[35mfeature/polls\e[0m   3 both, \e[34mdeploy4\e[0m first
+ 4 both, \e[35mfeature/polls\e[0m first   e edit hunk   A whole file…   E edit whole file   h syntax   PgUp/PgDn scroll   ? help
+</script>
+
+<script type="text/x-ansi" data-id="S09a-second" data-title="Hunk resolve picker · bot/polls.py hunk 2" data-description="Preview a resolution for the current hunk." data-keys="enter:S10 1:S10 2:S10 3:S10 4:S10 e:S12" data-overlay="" data-parent="S09-second" data-syntax="">
+ ┌ Resolve hunk 2 of bot/polls.py ────────────────────────────────────────────┐
+ │ {{0}}  1  take \e[34mdeploy4 (main)\e[0m                                              │
+ │ {{1}}  2  take \e[35mfeature/polls (branch)\e[0m                                      │
+ │ {{2}}  3  both, \e[34mdeploy4\e[0m first                                              │
+ │ {{3}}  4  both, \e[35mfeature/polls\e[0m first                                        │
+ │    e  edit lines in editor                                                 │
+ │ ── preview ──────────────────────────────────────────────────────          │
+ │ {{preview-line1}}                                                          │
+ │ {{preview-line2}}                                                          │
+ └────────────────────────────────────────────────────────────────────────────┘
+@footer
+ ↑↓ choose   1-4/e pick directly   ⏎ apply   h syntax   esc cancel
+</script>
+
+<script type="text/x-ansi" data-id="S10-second" data-title="Resolved hunk · bot/polls.py hunk 2" data-description="Review the recorded resolution." data-keys="enter:S09a u:S09 e:S12 A:S11 E:S12" data-syntax="">
+\e[48;5;238;37m \e[0;1;48;5;238;37mGait\e[0;48;5;238;37m  ~/…/Python/DockerTgBot  ⌂ main checkout  \e[0;48;5;238;33mREBASE 3/4 \e[0;48;5;238;35mfeature/polls\e[0;48;5;238;33m → \e[0;48;5;238;34mdeploy4\e[0;48;5;238;37m                  \e[0m
+ {{hunk-status}}
+
+     \e[32m┌─ hunk 2 ✓ {{resolution-label}} ───────────────────────────────────┐\e[0m
+\e[7m  58\e[27m\e[32m │\e[39m {{resolved-line1}}\e[32m│\e[0m
+\e[7m  59\e[27m\e[32m │\e[39m {{resolved-line2}}\e[32m│\e[0m
+     \e[32m└───────────────────────────────────────────────────────────────────┘\e[0m
+@footer
+↑↓/F7/⇧F7 hunk   ⏎ change resolved hunk   u undo   e edit hunk   A whole file…   E edit whole file   h syntax   ? help
+</script>
+
+<script type="text/x-ansi" data-id="S09-tests" data-title="Diff file viewer · tests/test_polls.py hunk 1" data-description="Inspect the next open hunk in the resolution sample." data-keys="enter:S09a 1:S10 2:S10 3:S10 4:S10 e:S12 A:S11 E:S12" data-syntax="">
+\e[48;5;238;37m \e[0;1;48;5;238;37mGait\e[0;48;5;238;37m  ~/…/Python/DockerTgBot  ⌂ main checkout  \e[0;48;5;238;33mREBASE 3/4 \e[0;48;5;238;35mfeature/polls\e[0;48;5;238;33m → \e[0;48;5;238;34mdeploy4\e[0;48;5;238;37m                  \e[0m
+ tests/test_polls.py \e[31m✗\e[0m     hunk 1 of 1
+
+\e[1;34m     ┌─ hunk 1 ── deploy4 (main) ───────────────────────────                                        \e[0m
+  88 \e[1;34m│\e[0;48;5;52m -     assert poll.timeout == 60                                             \e[0m
+  88 \e[1;34m│\e[0;48;5;22m +     assert poll.timeout == DEFAULT_TIMEOUT                                \e[0m
+\e[1;35m     ├─ feature/polls (branch) ──────────────────────────────────                                   \e[0m
+  88 \e[1;35m│\e[0;48;5;22m +     assert poll.active                                                    \e[0m
+\e[1;35m     └──────────────────────────────────────────────────────────                                    \e[0m
+@footer
+↑↓/F7 hunk   ⏎ resolve…   1 \e[34mdeploy4\e[0m   2 \e[35mfeature/polls\e[0m   3 both, \e[34mdeploy4\e[0m first
+ 4 both, \e[35mfeature/polls\e[0m first   e edit hunk   A whole file…   E edit whole file   h syntax   PgUp/PgDn scroll   ? help
+</script>
+
+<script type="text/x-ansi" data-id="S09a-tests" data-title="Hunk resolve picker · tests/test_polls.py hunk 1" data-description="Preview a resolution for the current hunk." data-keys="enter:S10 1:S10 2:S10 3:S10 4:S10 e:S12" data-overlay="" data-parent="S09-tests" data-syntax="">
+ ┌ Resolve hunk 1 of tests/test_polls.py ─────────────────────────────────────┐
+ │ {{0}}  1  take \e[34mdeploy4 (main)\e[0m                                              │
+ │ {{1}}  2  take \e[35mfeature/polls (branch)\e[0m                                      │
+ │ {{2}}  3  both, \e[34mdeploy4\e[0m first                                              │
+ │ {{3}}  4  both, \e[35mfeature/polls\e[0m first                                        │
+ │    e  edit lines in editor                                                 │
+ │ ── preview ──────────────────────────────────────────────────────          │
+ │ {{preview-line1}}                                                          │
+ │ {{preview-line2}}                                                          │
+ └────────────────────────────────────────────────────────────────────────────┘
+@footer
+ ↑↓ choose   1-4/e pick directly   ⏎ apply   h syntax   esc cancel
+</script>
+
+<script type="text/x-ansi" data-id="S10-tests" data-title="Resolved hunk · tests/test_polls.py hunk 1" data-description="Review the recorded resolution." data-keys="enter:S09a u:S09 e:S12 A:S11 E:S12" data-syntax="">
+\e[48;5;238;37m \e[0;1;48;5;238;37mGait\e[0;48;5;238;37m  ~/…/Python/DockerTgBot  ⌂ main checkout  \e[0;48;5;238;33mREBASE 3/4 \e[0;48;5;238;35mfeature/polls\e[0;48;5;238;33m → \e[0;48;5;238;34mdeploy4\e[0;48;5;238;37m                  \e[0m
+ {{hunk-status}}
+
+     \e[32m┌─ hunk 1 ✓ {{resolution-label}} ───────────────────────────────────┐\e[0m
+\e[7m  88\e[27m\e[32m │\e[39m {{resolved-line1}}\e[32m│\e[0m
+\e[7m  89\e[27m\e[32m │\e[39m {{resolved-line2}}\e[32m│\e[0m
+     \e[32m└───────────────────────────────────────────────────────────────────┘\e[0m
+@footer
+↑↓/F7/⇧F7 hunk   ⏎ change resolved hunk   u undo   e edit hunk   A whole file…   E edit whole file   h syntax   ? help
+</script>
+
+<script type="text/x-ansi" data-id="S10-next-file" data-title="Go to next file?" data-description="Confirm where to go at the end of the current file." data-keys="" data-overlay="" data-parent="S10-second">
+ ┌ Go to next file? ─────────────────────────────────────────────┐
+ │                                                               │
+ │ Next file: tests/test_polls.py                                │
+ │                                                               │
+ └───────────────────────────────────────────────────────────────┘
+@footer
+ ↓/F7/⏎ next file   esc cancel
+</script>
+
+<script type="text/x-ansi" data-id="S10-prev-file" data-title="Go to previous file?" data-description="Confirm where to go at the end of the current file." data-keys="" data-overlay="" data-parent="S10-tests">
+ ┌ Go to previous file? ─────────────────────────────────────────┐
+ │                                                               │
+ │ Previous file: bot/polls.py                                   │
+ │                                                               │
+ └───────────────────────────────────────────────────────────────┘
+@footer
+ ↑/⇧F7/⏎ previous file   esc cancel
+</script>
+
+<script type="text/x-ansi" data-id="S10-finish" data-title="Finish resolving?" data-description="Confirm where to go at the end of the current file." data-keys="" data-overlay="" data-parent="S10-tests">
+ ┌ Finish resolving? ────────────────────────────────────────────┐
+ │                                                               │
+ │ All open hunks are resolved.                                  │
+ │ Return to the conflict overview.                              │
+ │                                                               │
+ └───────────────────────────────────────────────────────────────┘
+@footer
+ ↓/F7/⏎ finish resolving   esc cancel
+</script>
+
+<script type="text/x-ansi" data-id="S10-open" data-title="Unresolved hunks" data-description="Confirm where to go at the end of the current file." data-keys="" data-overlay="" data-parent="S10-tests">
+ ┌ Unresolved hunks ─────────────────────────────────────────────┐
+ │                                                               │
+ │ {{unresolved-count}} still open.                              │
+ │ Return to the first unresolved hunk.                          │
+ │                                                               │
+ └───────────────────────────────────────────────────────────────┘
+@footer
+ ↓/F7/⏎ go to unresolved hunk   esc cancel
+</script>
+
 <script>
   "use strict";
 
@@ -1177,7 +1342,6 @@ ai: updated prompt
   ];
   const colorCube = [0, 95, 135, 175, 215, 255];
   const sgrPattern = /(?:\\e|\x1b)\[([\d;]*)m/g;
-  const rulePattern = /^─{4,}$/;
 
   function palette(index) {
     if (index < 0 || index > 255 || !Number.isInteger(index)) return undefined;
@@ -1256,9 +1420,8 @@ ai: updated prompt
   }
 
   function splitFooter(text) {
-    const lines = text.split("\n");
-    const rule = lines.findLastIndex(line => rulePattern.test(stripSgr(line)));
-    return rule < 0 ? [text, ""] : [lines.slice(0, rule).join("\n"), lines.slice(rule).join("\n")];
+    const [body, footer = ""] = text.split("\n@footer\n");
+    return [body, footer];
   }
 
   const screens = new Map(
@@ -1287,7 +1450,7 @@ ai: updated prompt
   let lastNonOverlay = null;
 
   const keyNames = {
-    enter: "⏎", "S-enter": "⇧⏎", esc: "Esc", tab: "Tab", space: "Space",
+    enter: "⏎", "S-enter": "⇧⏎", esc: "Esc", tab: "Tab", "S-tab": "⇧Tab", space: "␣", "C-x": "^X", "S-up": "⇧↑", "S-down": "⇧↓",
     up: "↑", down: "↓", left: "←", right: "→", "S-F7": "⇧F7",
     PageUp: "PgUp", PageDown: "PgDn",
   };
@@ -1295,6 +1458,456 @@ ai: updated prompt
     Enter: "enter", Escape: "esc", Tab: "tab", " ": "space",
     ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right",
   };
+
+  const newDemo = () => ({
+    rows: {}, fields: {}, modes: {}, orders: {}, edited: {},
+    picks: [null, null, null], cleanup: [],
+  });
+  let demo = history.state?.gaitDemo ?? newDemo();
+  let returning;
+  const branchChoices = {
+    "S03-branch": ["feature/polls (branch)", "fix/login (branch)", "base/base (branch)"],
+    "S03-main": ["deploy4 (main)", "mane (destination)", "main (destination)"],
+    "S22-target": ["deploy4 (main)", "mane (destination)", "main (destination)"],
+    "S22a-branch": ["base (dest.)", "mane (dest.)", "main (dest.)"],
+  };
+  const branchLabels = {
+    "S03-branch": "change branch", "S03-main": "change main",
+    "S22-target": "change destination", "S22a-branch": "change branch",
+  };
+  const rowDefaults = { S03: 2, "S03-merge": 2, S05a: 1, "S05a-merge": 0, S22: 0, S22a: 0, S09a: 3, "S09a-second": 3, "S09a-tests": 3 };
+  const hunks = [
+    { file: "bot/polls.py", number: 1, total: 2, open: "S09", picker: "S09a" },
+    { file: "bot/polls.py", number: 2, total: 2, open: "S09-second", picker: "S09a-second", done: "S10-second",
+      code: ["    return poll.refresh()", "    return poll if poll.active else None"] },
+    { file: "tests/test_polls.py", number: 1, total: 1, open: "S09-tests", picker: "S09a-tests", done: "S10-tests",
+      code: ["    assert poll.timeout == DEFAULT_TIMEOUT", "    assert poll.active"] },
+  ];
+  const resolutionLabels = ["deploy4", "feature/polls", "both, deploy4 first", "both, feature/polls first"];
+  const firstHunkResults = ["S10-main", "S10-branch", "S10-main-first", "S10"];
+  const previewMessages = [
+    ["c0ffee", "[bot] polls: Added poll model."],
+    ["deadbe", "ai: updated prompt"],
+    ["abc123", "[bot] polls: Added timeout."],
+    ["feed42", "ai: updated prompt"],
+  ];
+  const cleanupActions = ["archive", "remove worktree", "delete branch", "remove operation state"];
+  const confirmations = {
+    S28: ["Abort", "S26-failure"], S29: ["Abort", "S26-failure"], "S29-abort": ["Abort", "S26-failure"],
+    "S12-discard": ["Discard", "S09"], "S21-confirm": ["Rewrite", "S26"],
+  };
+  const boundaryDialogs = {
+    "S10-next-file": [2, "down", "F7", "next file"],
+    "S10-prev-file": [1, "up", "S-F7", "previous file"],
+    "S10-finish": [null, "down", "F7", "finish resolving"],
+    "S10-open": [null, "down", "F7", "go to unresolved hunk"],
+  };
+  const isPreview = id => id === "S05a" || id === "S05a-merge";
+  const isSetup = id => id === "S03" || id === "S03-merge";
+  const isCherry = id => id === "S22" || id === "S22a";
+  const isHunk = id => hunks.some(hunk => [hunk.open, hunk.picker, hunk.done].includes(id)) ||
+    firstHunkResults.includes(id);
+  const field = (key, state) => state.fields[key] ?? branchChoices[key][0];
+  const row = (id, state) => state.rows[id] ?? rowDefaults[id] ?? 0;
+  const setRow = (id, value) => {
+    demo.rows[id] = value;
+    render(true);
+  };
+  const ansiCode = (code, text) => `\\e[${code}m${text}\\e[0m`;
+  const textWidth = value => Array.from(stripSgr(value)).length;
+  const pad = (value, width) => value + " ".repeat(Math.max(0, width - textWidth(value)));
+  const trimPadding = value => value.trimEnd().replace(/ +(?=(?:\\e\[[\d;]*m)+$)/, "");
+  const highlight = (value, width) => String.raw`\e[48;5;24m` +
+    pad(value, width).replaceAll(String.raw`\e[0m`, String.raw`\e[0;48;5;24m`) + String.raw`\e[0m`;
+
+  function hunkIndex(id) {
+    return Math.max(0, hunks.findIndex(hunk => [hunk.open, hunk.picker, hunk.done].includes(id)));
+  }
+
+  function hunkChoice(id, state) {
+    const fixed = firstHunkResults.indexOf(id);
+    if (fixed >= 0) return fixed;
+    if (id.startsWith("S10") && isHunk(id)) return state.picks[hunkIndex(id)] ?? 3;
+    return row(id, state);
+  }
+
+  function hunkScreen(index) {
+    if (demo.picks[index] === null) return hunks[index].open;
+    return hunks[index].done ?? firstHunkResults[demo.picks[index]];
+  }
+
+  function openHunk(index, replace = false) {
+    return go(hunkScreen(index), { replace });
+  }
+
+  function applyHunk(index, choice) {
+    demo.picks[index] = choice;
+    const next = demo.picks.findIndex((value, i) => i > index && value === null);
+    openHunk(next < 0 ? index : next, true);
+  }
+
+  function moveHunk(index, direction) {
+    const next = index + direction;
+    if (next < 0) return;
+    if (next === hunks.length) {
+      go(demo.picks.includes(null) ? "S10-open" : "S10-finish");
+    } else if (hunks[index].file !== hunks[next].file) {
+      go(direction > 0 ? "S10-next-file" : "S10-prev-file");
+    } else {
+      openHunk(next);
+    }
+  }
+
+  function backTo(id) {
+    if (history.state?.gaitCaller === id) {
+      returning = { id, state: demo };
+      history.back();
+    } else {
+      go(id, { replace: true });
+    }
+  }
+
+  function primaryLabel(id, state) {
+    const selected = row(id, state);
+    if (isSetup(id)) return ["change branch", "change main", id === "S03" ? "rebase" : "merge"][selected];
+    if (isPreview(id)) return selected === (id === "S05a" ? 4 : 1) ? "start" : "edit message";
+    if (id === "S22") return selected === 0 ? "change destination" : "cherry-pick";
+    if (id === "S22a") return ["choose remote", "choose local path", "choose path or URL", "change branch", "cherry-pick"][selected];
+    if (id === "S25") return cleanupActions[state.cleanup.length] ?? "finish";
+    return "";
+  }
+
+  function conflictMode(active) {
+    return active ? "( ) direct editor  (•) continue mode" : "(•) direct editor  ( ) continue mode";
+  }
+
+  function confirmationButtons(selected, action) {
+    function button(label, color, filled) {
+      const line = (left, fill, right) => left + fill.repeat(12) + right;
+      const text = `${filled ? "┃  ● " : "│    "}${label.padEnd(8)}${filled ? "┃" : "│"}`;
+      const codes = filled ? (color === 31 ? "97;41" : "30;42") : String(color);
+      return [
+        filled ? line("┏", "━", "┓") : line("╭", "─", "╮"),
+        text,
+        filled ? line("┗", "━", "┛") : line("╰", "─", "╯"),
+      ].map(value => ansiCode(codes, value));
+    }
+    const left = button(action, 31, selected);
+    const right = button("Cancel", 32, !selected);
+    return left.map((value, i) => `${value}    ${right[i]}`);
+  }
+
+  function project(screen, state) {
+    const { id } = screen;
+    const index = hunkIndex(id);
+    const hunk = hunks[index];
+    const choice = hunkChoice(id, state);
+    const code = hunk.code;
+    const pick = code ? (choice === 0 ? [code[0]] : choice === 1 ? [code[1]] :
+      choice === 2 ? code : [...code].reverse()) : [];
+    const description = primaryLabel(id, state);
+    const editorCommit = previewMessages[row(state.editorFrom, state)];
+    const previewEdits = state.edited[id] ?? (id === "S05a" ? { 1: true } : {});
+    const setupSource = field("S03-branch", state);
+    const setupMain = field("S03-main", state);
+    const target = id === "S22a" ? "S22a-branch" : "S22-target";
+    const reorder = state.orders[id] ?? false;
+    const sampleCommits = id === "S22a" ? ["abc123  [bot] polls: Added timeout.", "7e7e7e  bak-push: Allow a tag argument."] :
+      ["c0ffee  [bot] polls: Added poll model.", "abc123  [bot] polls: Added timeout."];
+    const commit = i => `${i + 1}  ${ansiCode("33", sampleCommits[Number(reorder) ^ i].slice(0, 6))}${sampleCommits[Number(reorder) ^ i].slice(6)}`;
+    const coloredBranch = (value, code) => ansiCode(code, value);
+    const statusIcon = ansiCode("32", "✓");
+    const status = `${hunk.file} ${statusIcon}    hunk ${hunk.number} of ${hunk.total} · resolved`;
+    const unresolvedCount = state.picks.filter(value => value === null).length;
+    const view = {
+      "primary": description, "source": coloredBranch(setupSource, "35"),
+      "main-label": setupMain.endsWith("(main)") ? "Main branch     " : "Destination     ",
+      "main": coloredBranch(setupMain, "34"),
+      "tip": `${coloredBranch(setupMain.split(" ")[0], "34")} @ ${ansiCode("33", "9f8e7d")}`,
+      "conflict-mode": conflictMode(state.modes.setup).replace("continue mode", `exit, fix, ${ansiCode("37;48;5;16", "gait continue")}`),
+      "cherry-conflict": conflictMode(state.modes[id]),
+      "repo": coloredBranch(state.fields.repo ?? "base/base   remote 'base' of this repo", "35"),
+      "cherry-branch": coloredBranch(field(target, state), "34"),
+      "edit-alias": description === "cherry-pick" ? "" : `e ${description}   `,
+      "order1": commit(0), "order2": commit(1), "hunk-status": status,
+      "unresolved-count": `${unresolvedCount || 1} ${(unresolvedCount || 1) === 1 ? "hunk" : "hunks"}`,
+      "resolution-label": resolutionLabels[choice],
+      "preview-line1": pick[0] ?? "", "preview-line2": pick[1] ?? "",
+      "resolved-line1": pad(pick[0] ?? "", 66), "resolved-line2": pad(pick[1] ?? "", 66),
+    };
+
+    let body = screen.body.split("\n").map(line => {
+      const slot = line.match(/\{\{(\d+)\}\}/);
+      const rowNumber = slot ? Number(slot[1]) : -1;
+      const selected = id === "S25" ? rowNumber === state.cleanup.length : rowNumber === row(id, state);
+      let parts = line.split("{{split}}");
+      parts = parts.map(part => part.replace(/\{\{([a-z0-9-]+)\}\}/g, (token, key) => {
+        if (key === "preview-edit") return previewEdits[rowNumber] ? ansiCode("33", " ✎ message edited") : "";
+        if (/^\d+$/.test(key)) {
+          if (id === "S25" && rowNumber < state.cleanup.length) {
+            return state.cleanup[rowNumber] === "done" ? statusIcon : ansiCode("2", "–");
+          }
+          return selected ? "•" : " ";
+        }
+        return view[key] ?? token;
+      }));
+      if (id === "S25" && rowNumber < state.cleanup.length && rowNumber >= 0 && state.cleanup[rowNumber] === "skip") {
+        parts[0] += ansiCode("2", "  skipped");
+      }
+      if (id.startsWith("S10") && isHunk(id) && line.includes("{{resolution-label}}")) {
+        parts[0] = parts[0].replace(/(┌[^┐]*?)─+┐/, (_, start) => start + "─".repeat(68 - textWidth(start)) + "┐");
+      }
+      if (id === "S01" || id === "S01-adopted") {
+        parts[0] = parts[0].replace(/   (c|A) (?=continue|resolve|abort)/g, (_, key) => String.raw`  \e[30;107m${key})\e[30;43m `);
+      }
+      if (id === "S08") {
+        parts[0] = parts[0].replace(/(?<![\dA-Za-z])([+−])(\d+)\b/g, (_, sign, count) =>
+          ansiCode(Number(count) === 0 ? "90" : sign === "+" ? "32" : "31", sign + count));
+      }
+      if (id === "S13" && state.editorFrom === "S05a" && editorCommit && editorCommit[0] !== "abc123") {
+        if (parts[0].startsWith("%% Rebasing commit")) {
+          parts[0] = `%% Rebasing commit №${row(state.editorFrom, state) + 1} ${editorCommit[0]} %%`;
+        }
+        if (parts[0] === "[bot] polls: Added timeout.") parts[0] = editorCommit[1];
+        if (/^(Polls now close|# not a comment)/.test(parts[0])) parts[0] = "";
+      }
+      if (id === "S13-merge" && state.editorFrom === "S05a-merge") {
+        if (parts[0] === "[bot] polls: Added timeout.") parts[0] = "Merge branch 'feature/polls' into deploy4";
+        if (/^(Polls now close|# not a comment)/.test(parts[0])) parts[0] = "";
+      }
+      if (id.startsWith("S27") && parts[0].startsWith(" │")) {
+        const keyColumn = 17;
+        const shortcuts = parts[0].slice(keyColumn, parts[0].lastIndexOf("│")).trim()
+          .replace("↑↓ / F7 / ⇧F7", "↑↓/F7/⇧F7")
+          .replace(/(^| {2,})(\S+) {2}(?=\S)/g, "$1$2 ");
+        parts[0] = parts[0].slice(0, keyColumn) + styleFooter(shortcuts) + " │";
+      }
+      if (id.startsWith("S09a")) {
+        parts[0] = parts[0].replace(/^( │ +(?:• +)?)([1-4e]) +(?=\S)/,
+          (_, indent, key) => indent + hotkey(key) + " ");
+      }
+      if (id === "S09a" && choice !== 3) {
+        const preview = stripSgr(parts[0]).match(/^ │  (42|43) /);
+        if (preview) {
+          const firstLine = preview[1] === "42";
+          const main = (choice === 0 || choice === 2) && firstLine;
+          const branch = choice === 1 || (choice === 2 && !firstLine);
+          const code = main ? `poll.save(commit=${ansiCode("94", "True")})`
+            : branch ? (choice === 1 && !firstLine ? "poll.save()" : `poll.timeout = ${ansiCode("36", "DEFAULT_TIMEOUT")}`) : "";
+          const side = code ? ansiCode(main ? "34" : "35", "│") : " ";
+          parts[0] = ` │  ${preview[1]}  ${side}   ${code} │`;
+        }
+      }
+      if (parts.length === 2) {
+        const left = trimPadding(parts[0]);
+        return (selected && slot ? highlight(left, 53) : pad(left, 53)) + parts[1];
+      }
+      if (selected && slot && !screen.overlay) return highlight(parts[0], 100);
+      return parts[0];
+    });
+
+    if (screen.overlay) {
+      const width = textWidth(body[0]);
+      body = body.map(line => {
+        const edge = line.match(/((?:\\e\[[\d;]*m)*)│(?:\\e\[[\d;]*m)*$/);
+        if (!edge || edge.index < 3) return line;
+        const prefix = line.slice(0, edge.index).trimEnd();
+        return pad(prefix, width - 1) + edge[0];
+      });
+    }
+    let footer = screen.footer.replace(/\{\{([a-z-]+)\}\}/g, (_, key) => view[key] ?? "");
+    if (confirmations[id]) {
+      const [action] = confirmations[id];
+      const selected = state.confirm === id || id === "S29-abort";
+      const buttons = confirmationButtons(selected, action);
+      body = body.map(line => {
+        if (!/[╭╰┏┗]|│.*(?:Abort|Discard|Rewrite).*Cancel/.test(stripSgr(line))) return line;
+        const buttonRow = /[╭┏]/.test(line) ? 0 : /[╰┗]/.test(line) ? 2 : 1;
+        return ansiCode("31", " │") + " ".repeat(12) +
+          pad(buttons[buttonRow], textWidth(body[0]) - 15) + ansiCode("31", "│");
+      });
+      footer = ` ←→/tab/⇧tab choose   ⏎/␣ ${selected ? action : "Cancel"}   esc Cancel`;
+    }
+    return { ...screen, body: body.join("\n"), footer, width: Math.max(...body.map(textWidth)) };
+  }
+
+  const hotkey = key => ansiCode("30;107", key + ")");
+
+  function styleFooter(text) {
+    const shortcut = /^(?:\^[A-Z]|[A-Za-z0-9?⏎␣↑↓←→⌫⇥⇧/.–-]+)$/;
+    return text.split("\n").map(line => line.split(/( {2,})/).map(chunk => {
+      const match = chunk.match(/^( *)((?:\\e\[[\d;]*m)*)(\S+)(?= )/);
+      if (!match || !shortcut.test(match[3]) || match[3] === "type") return chunk;
+      const [, indent, style, key] = match;
+      return indent + hotkey(key) + style + chunk.slice(match[0].length);
+    }).join("")).join("\n");
+  }
+
+  function addDemoActions(screen, actions) {
+    const { id } = screen;
+    const selected = row(id, demo);
+    const action = (key, label, run) => actions.set(key, { label, run });
+    const move = (size, initial = selected) => {
+      action("up", "Previous row", () => setRow(id, Math.max(0, initial - 1)));
+      action("down", "Next row", () => setRow(id, Math.min(size - 1, initial + 1)));
+    };
+    const toggleMode = key => {
+      const toggle = () => {
+        demo.modes[key] = !demo.modes[key];
+        render(true);
+      };
+      action("left", "Change conflict mode", toggle);
+      action("right", "Change conflict mode", toggle);
+    };
+
+    if (isSetup(id)) {
+      const preview = id === "S03" ? "S05a" : "S05a-merge";
+      move(3);
+      const choose = ["S03-branch", "S03-main", preview][selected];
+      action("enter", primaryLabel(id, demo), () => go(choose));
+      action("s", "Start", () => go(preview));
+      action("tab", id === "S03" ? "Switch to merge" : "Switch to rebase", () => {
+        const other = id === "S03" ? "S03-merge" : "S03";
+        demo.rows[other] = selected;
+        go(other);
+      });
+      toggleMode("setup");
+    } else if (Object.hasOwn(branchChoices, id)) {
+      move(branchChoices[id].length);
+      action("enter", "Select branch", () => {
+        demo.fields[id] = branchChoices[id][selected];
+        backTo(history.state?.gaitCaller ?? screen.parent);
+      });
+    } else if (isPreview(id)) {
+      const merge = id === "S05a-merge";
+      const last = merge ? 1 : 4;
+      const progress = merge ? "S05-merge" : "S05";
+      move(last + 1);
+      action("enter", primaryLabel(id, demo), () => go(selected === last ? progress : merge ? "S13-merge" : "S13"));
+      action("s", "Start", () => go(progress));
+      if (selected !== last) {
+        action("u", "Undo message edit", () => {
+          demo.edited[id] ??= id === "S05a" ? { 1: true } : {};
+          demo.edited[id][selected] = false;
+          render(true);
+        });
+      }
+    } else if (id === "S13" || id === "S13-merge") {
+      action("C-x", "Exit", () => {
+        const caller = history.state?.gaitCaller;
+        if (isPreview(caller)) {
+          demo.edited[caller] ??= caller === "S05a" ? { 1: true } : {};
+          demo.edited[caller][row(caller, demo)] = true;
+          backTo(caller);
+        } else {
+          go("S14", { replace: true });
+        }
+      });
+    } else if (isCherry(id)) {
+      const cross = id === "S22a";
+      const last = cross ? 4 : 1;
+      move(last + 1);
+      const choose = () => {
+        if (selected === last) return go("S05-cherry");
+        if (!cross || selected === 3) return go(cross ? "S22a-branch" : "S22-target");
+        if (selected === 2) return go("S30");
+        demo.fields.repo = selected === 0 ? "base/base   remote 'base' of this repo" : "~/Documents/programming/base";
+        setRow(id, 3);
+      };
+      action("enter", primaryLabel(id, demo), choose);
+      if (selected !== last) action("e", primaryLabel(id, demo), choose);
+      const reorder = () => {
+        demo.orders[id] = !demo.orders[id];
+        render(true);
+      };
+      action("S-up", "Reorder commits", reorder);
+      action("S-down", "Reorder commits", reorder);
+      toggleMode(id);
+    } else if (id === "S30" || id === "S30-taken") {
+      if (history.state?.gaitCaller === "S22a") {
+        action("S-enter", "Submit path", () => {
+          demo.fields.repo = "~/Documents/programming/base/";
+          demo.rows.S22a = 3;
+          backTo("S22a");
+        });
+      }
+    } else if (isHunk(id)) {
+      const index = hunkIndex(id);
+      const hunk = hunks[index];
+      if (id === hunk.picker) {
+        move(4, hunkChoice(id, demo));
+        action("enter", "Apply", () => applyHunk(index, hunkChoice(id, demo)));
+      } else {
+        action("enter", id === hunk.open ? "Resolve hunk" : "Change resolved hunk", () => {
+          demo.rows[hunk.picker] = hunkChoice(id, demo);
+          go(hunk.picker);
+        });
+        for (const [key, direction] of [["down", 1], ["F7", 1], ["up", -1], ["S-F7", -1]]) {
+          action(key, direction > 0 ? "Next hunk" : "Previous hunk", () => moveHunk(index, direction));
+        }
+        if (id !== hunk.open) {
+          action("u", "Undo resolution", () => {
+            demo.picks[index] = null;
+            openHunk(index, true);
+          });
+        }
+      }
+      if (id === hunk.open || id === hunk.picker) {
+        resolutionLabels.forEach((label, choice) => {
+          action(String(choice + 1), label, () => applyHunk(index, choice));
+        });
+      }
+    } else if (id === "S11") {
+      const parent = history.state?.gaitParent ?? screen.parent;
+      const index = hunkIndex(parent);
+      action("enter", "Apply whole-file resolution", () => {
+        hunks.forEach((hunk, position) => {
+          if (hunk.file === hunks[index].file) demo.picks[position] = 0;
+        });
+        openHunk(index, true);
+      });
+    } else if (boundaryDialogs[id]) {
+      const [index, first, second, label] = boundaryDialogs[id];
+      const confirm = () => {
+        if (id === "S10-finish" && !demo.picks.includes(null)) return go("S06-resolved", { replace: true });
+        const destination = index ?? Math.max(0, demo.picks.indexOf(null));
+        openHunk(destination, true);
+      };
+      for (const key of [first, second, "enter"]) action(key, label, confirm);
+    } else if (id === "S25") {
+      const label = primaryLabel(id, demo);
+      const complete = method => {
+        demo.cleanup.push(method);
+        if (demo.cleanup.length === cleanupActions.length) go("S01");
+        else render(true);
+      };
+      action("enter", label, () => complete("done"));
+      action("y", label, () => complete("done"));
+      action("n", "Skip", () => complete("skip"));
+    } else if (confirmations[id]) {
+      const [label, destination] = confirmations[id];
+      const destructive = demo.confirm === id || id === "S29-abort";
+      const select = useDestructive => {
+        if (id === "S28" || id === "S29" || id === "S29-abort") {
+          const target = useDestructive ? "S29-abort" : demo.confirmOrigin ?? "S29";
+          go(target, { replace: true });
+        } else {
+          demo.confirm = useDestructive ? id : null;
+          render(true);
+        }
+      };
+      action("left", `Select ${label}`, () => select(true));
+      action("right", "Select Cancel", () => select(false));
+      action("tab", "Switch button", () => select(!destructive));
+      action("S-tab", "Switch button", () => select(!destructive));
+      for (const key of ["enter", "space"]) {
+        action(key, destructive ? label : "Cancel", () => {
+          if (destructive) go(destination, { replace: true });
+          else history.back();
+        });
+      }
+    }
+  }
 
   function ttyScreen(screen) {
     return settings.tty === "pipe" && screen.noTty ? screens.get(screen.noTty) : screen;
@@ -1314,7 +1927,7 @@ ai: updated prompt
     if (screen.overlay) {
       let parent = interactive && history.state?.gaitParent || screen.parent;
       while (parent) {
-        const layer = screens.get(parent);
+        const layer = project(screens.get(parent), interactive ? demo : newDemo());
         layers.unshift(layer);
         parent = layer.overlay ? layer.parent : null;
       }
@@ -1331,17 +1944,44 @@ ai: updated prompt
         element.setAttribute("aria-hidden", "true");
       }
       element.append(ansi(layer.body, renderOptions(layer)));
+      if (layer.id === "S12-message" && index === layers.length - 1) linkEditorPath(element);
       stage.append(element);
     });
     pre.append(stage);
     if (screen.footer) {
       const footer = document.createElement("span");
       footer.className = "terminal-footer";
-      footer.append(ansi(screen.footer, renderOptions(screen)));
+      const options = renderOptions(screen);
+      footer.toggleAttribute("data-color", options.color);
+      footer.append(ansi(styleFooter(screen.footer), options));
       pre.append(footer);
     }
     scroll.append(pre);
     return scroll;
+  }
+
+  function linkEditorPath(element) {
+    const path = ".git/.gait/commit-msg.txt";
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      const start = node.data.indexOf(path);
+      if (start < 0) continue;
+      const match = node.splitText(start);
+      match.splitText(path.length);
+      const link = document.createElement("a");
+      link.className = "terminal-path";
+      link.href = "#S13";
+      link.textContent = path;
+      link.addEventListener("click", event => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        if (settings.view === "all") document.querySelector('#view-mode [data-value="interactive"]').click();
+        go("S13");
+      });
+      match.replaceWith(link);
+      return;
+    }
   }
 
   function renderOptions(screen) {
@@ -1361,11 +2001,14 @@ ai: updated prompt
     }
     if (!actions.has("esc")) actions.set("esc", "back");
     if (screen.syntax) actions.set("h", "syntax");
+    addDemoActions(screen, actions);
     return actions;
   }
 
   function activate(target, screen, key) {
-    if (target === "back") {
+    if (typeof target === "object") {
+      target.run();
+    } else if (target === "back") {
       history.back();
     } else if (target === "syntax") {
       const hunkScreen = id => /^S(?:09|10)/.test(id);
@@ -1384,6 +2027,7 @@ ai: updated prompt
   }
 
   function actionLabel(screen, key, target) {
+    if (typeof target === "object") return target.label;
     if (screen.simulations.has(key)) return `${screen.simulations.get(key)} (sim)`;
     if (target === "back") {
       if (key === "S-enter") return "Submit path";
@@ -1406,7 +2050,7 @@ ai: updated prompt
     const id = document.createElement("span");
     id.className = "screen-id";
     id.textContent = screen.id;
-    heading.append(id, screen.title);
+    heading.append(id, " ", screen.title);
     const description = document.createElement("p");
     description.textContent = screen.description;
     section.append(heading, description, buildTerminal(screen, interactive));
@@ -1419,8 +2063,8 @@ ai: updated prompt
         const chip = document.createElement("button");
         chip.type = "button";
         const label = document.createElement("kbd");
-        label.textContent = keyNames[key] ?? key;
-        chip.append(label, actionLabel(screen, key, target));
+        label.textContent = (keyNames[key] ?? key) + ")";
+        chip.append(label, " ", actionLabel(screen, key, target));
         chip.addEventListener("click", () => activate(target, screen, key));
         chips.append(chip);
       }
@@ -1432,13 +2076,14 @@ ai: updated prompt
   function render(focus = false) {
     if (settings.view === "all") {
       const visible = orderedScreens.filter(screen => !screen.noTty || ttyScreen(screen) === screen);
-      list.replaceChildren(...visible.map(screen => renderScreen(screen, false)));
+      list.replaceChildren(...visible.map(screen => renderScreen(project(screen, newDemo()), false)));
       return;
     }
     const screen = ttyScreen(screens.get(currentId));
     if (!screen.overlay) lastNonOverlay = screen.id;
     jump.value = screen.id;
-    list.replaceChildren(renderScreen(screen, true));
+    history.replaceState({ ...history.state, gaitDemo: demo }, "");
+    list.replaceChildren(renderScreen(project(screen, demo), true));
     if (focus) list.querySelector(".terminal-scroll").focus({ preventScroll: true });
   }
 
@@ -1447,9 +2092,19 @@ ai: updated prompt
       render(true);
       return;
     }
-    const parent = replace ? history.state?.gaitParent : lastNonOverlay;
+    if ((id === "S06" || id === "S06-merge" || id === "S06-adopted") && /^S05/.test(currentId)) {
+      demo.picks = [null, null, null];
+    }
+    if (id === "S25" && currentId !== "S25") demo.cleanup = [];
+    if (confirmations[id] && !confirmations[currentId]) {
+      demo.confirm = null;
+      demo.confirmOrigin = id;
+    }
+    if (id === "S13" || id === "S13-merge") demo.editorFrom = isPreview(currentId) ? currentId : null;
+    const parent = replace && screens.get(id).overlay ? history.state?.gaitParent : lastNonOverlay;
+    const caller = replace && screens.get(id).overlay ? history.state?.gaitCaller : currentId;
     const method = replace ? "replaceState" : "pushState";
-    history[method]({ gaitParent: parent }, "", `#${id}`);
+    history[method]({ gaitParent: parent, gaitCaller: caller, gaitDemo: demo }, "", `#${id}`);
     // pushState and replaceState do not dispatch hashchange themselves.
     window.dispatchEvent(new Event("hashchange"));
   }
@@ -1483,7 +2138,10 @@ ai: updated prompt
   jump.addEventListener("change", () => {
     if (!jump.value) return;
     if (settings.view === "interactive") {
-      go(jump.value);
+      const id = jump.value;
+      if (isHunk(id) && id.startsWith("S10")) demo.picks[hunkIndex(id)] = hunkChoice(id, demo);
+      if (id === "S10-finish") demo.picks = [3, 3, 3];
+      go(id);
     } else {
       const screen = ttyScreen(screens.get(jump.value));
       document.getElementById(`mock-${screen.id}`).scrollIntoView();
@@ -1492,16 +2150,20 @@ ai: updated prompt
 
   window.addEventListener("hashchange", () => {
     currentId = hasHash() ? hashScreen() : "S01";
+    demo = returning?.id === currentId ? returning.state : history.state?.gaitDemo ?? newDemo();
+    returning = undefined;
     render(true);
   });
 
   const scrollKeys = { up: -3, down: 3, PageUp: -1, PageDown: 1, End: Infinity, g: -Infinity, G: Infinity };
   document.addEventListener("keydown", event => {
-    if (settings.view !== "interactive" || event.defaultPrevented || event.altKey || event.metaKey || event.ctrlKey) return;
+    if (settings.view !== "interactive" || event.defaultPrevented || event.altKey || event.metaKey) return;
     if (event.target.matches("select, input, textarea, button, [contenteditable]")) return;
     const screen = ttyScreen(screens.get(currentId));
+    if (event.ctrlKey && (event.shiftKey || event.key.toLowerCase() !== "x" || !/^S13/.test(screen.id))) return;
     const baseKey = browserKeys[event.key] ?? event.key;
-    const key = event.shiftKey && ["enter", "F7"].includes(baseKey) ? `S-${baseKey}` : baseKey;
+    const shifted = event.shiftKey && ["enter", "F7", "tab", "up", "down"].includes(baseKey);
+    const key = event.ctrlKey ? "C-x" : shifted ? `S-${baseKey}` : baseKey;
     const target = actionsFor(screen).get(key);
     if (target) {
       event.preventDefault();
@@ -1517,6 +2179,10 @@ ai: updated prompt
     }
   });
 
+  if (isHunk(currentId) && currentId.startsWith("S10") && !history.state?.gaitDemo) {
+    demo.picks[hunkIndex(currentId)] = hunkChoice(currentId, demo);
+  }
+  if (currentId === "S10-finish" && !history.state?.gaitDemo) demo.picks = [3, 3, 3];
   render();
 </script>
 </body>

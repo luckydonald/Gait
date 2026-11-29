@@ -271,3 +271,152 @@ Server: srv_7-lEIHx6hO-F
 > - [Answer (`3002` chars, `2.95 KB`)](output/agents/014.bz5tolvnc/result.md)
 > - [Raw log (`3482` chars, `3.42 KB`)](/private/tmp/claude-501/-Users-user-Documents-programming-Python-Gait/3c339b02-2d34-4b89-b8a3-0547752dba35/tasks/bz5tolvnc.output)
 
+❯ \n
+#### S01Dashboard
+- `paseo ✓` should not be white on green, but just full green text color.
+- `! Unfinished rebase: feature/polls onto deploy4, stopped at 3/4 (abc123de)`: the colorized text is a bright color on yellow, hence unreadable. Those need dark background.
+- The selection row highlight of _Worktrees / workspaces_ leaks into _Recent commits on deploy4_
+  - if the second is supposed to have a selection, too, it needs the dot.
+
+#### S03Operation setup · rebase
+- `⏎ change` what is this? All keys shall be in the footer!
+- why do we have a selection here? Ah maybe `⏎ change` was meant to be `e  change {type}`, as in _edit_, change branch/main
+- `⏎` shortcut label depending on selection
+- actually keep it `⏎ change branch` and `⏎ change main`, and add a selectable row "➤ Start rebase" (or merge) under the current editable ones. (`⏎ rebase` / `⏎ merge`).
+- Have `s  start` as in **S05a Commit preview**
+- move the _on conflicts_ above the start rebase action
+- move the steps into a screen split so it's understood separated concern or as a preview easily.
+
+#### S05aCommit preview
+- Last element shall be a `➤ continue` option so you need no extra key to remember
+ 
+
+#### S13Commit message & metadata file
+- fake `nano` UI
+- Replace _Simulate editor save_ with nano's `^X Exit`
+```nano
+  UW PICO 5.09                                       /path/to/file.txt
+
+
+^G Get Help      ^O WriteOut      ^R Read File     ^Y Prev Pg       ^K Cut Text      ^C Cur Pos
+^X Exit          ^J Justify       ^W Where is      ^V Next Pg       ^U UnCut Text    ^T To Spell
+```
+
+#### S11Whole file picker
+- _Resolve whole file: bot/polls.py_: wrap the file path in the `<code>` representation.
+
+#### S10-mainResolved hunk · deploy4
+- The box should be closed at the end of the line
+- line numbers column shall be inverted color
+
+#### S10Resolved hunk
+- label the key `⏎ change resolved hunk`
+- moving down (arrow/`F7`) after all the changes of the last file opens a overlay asking to go to the next file, here the moving down action is confirming the dialogue.
+  - analog at top of the element moving up
+- after the last diff of the last file it's submitting (find better word!) them
+- what now? what's the next step/key?
+
+#### S29Confirm dialog
+- the dot moves the text
+- space shall be analogous to enter
+- tab shall circle through the options, wrapping.
+
+#### S22Cherry-pick
+- this needs the selectable option to `➤ Start rebase` (`⏎ rebase`), too.
+- for those `⏎ edit`s, have `e` an alias for it (helpful if you, the user, don't trust enter to not submit).
+
+#### S06Conflict overview
+- `2 hunks conflicting · 3 applied` conflicting = red text, applied = green text
+
+#### S08File browser · conflicts
+- `+18 −4` / `+12 −2`: green for added lines, red for removed, gray if number is zero.
+
+#### S26Result summary
+- why do only the first two have a checkbox? If the rest is still running, this shall have the spinner unicode.
+
+#### S25Branch cleanup
+- enter shall be an alias to `y  archive`.
+
+
+
+#### Generally
+- Invert the key part of shortcut labeling, so it's like `[⏎] Enter` basically.
+- the final screens (including the html) should not contain `(S123)` references (via **S09a**)
+- the HTML file shall have a whitespace between the page identifier and the word-based-title, for easy copy paste.
+- is there a way to mark text as path so it becomes clickable (e.g. iTerm 2?) (via **S12-message**)
+- remove the `──` under the top bar (which is already inverted) and the keyboard footer (those were only needed for pure-text markdown representation) (via **S08**)
+- use the unicode thingo instead of writing `space`.
+
+❯ Answered prompt:
+```json
+{
+  "questions": [
+    {
+      "id": "files",
+      "header": "Review edits",
+      "question": "Where should these review changes be recorded?",
+      "options": [
+        {
+          "label": "Viewer only (Recommended)",
+          "description": "Update the HTML while keeping the original Markdown mocks as the baseline, per the original brief."
+        },
+        {
+          "label": "Viewer and plan",
+          "description": "Update the HTML and the matching Markdown screen mocks so the plan documents the revised design."
+        }
+      ],
+      "isOther": true
+    },
+    {
+      "id": "cherry_label",
+      "header": "Cherry-pick",
+      "question": "What should the start row in the cherry-pick dialog say?",
+      "options": [
+        {
+          "label": "Start cherry-pick (Recommended)",
+          "description": "Use the same selectable start pattern as rebase, with the label and footer matching the operation."
+        },
+        {
+          "label": "Start rebase",
+          "description": "Use the literal Start rebase row and rebase footer requested for S22."
+        }
+      ],
+      "isOther": true
+    },
+    {
+      "id": "finish_hunks",
+      "header": "Final hunk",
+      "question": "After the last hunk of the last file is resolved, where should confirming the boundary prompt take you?",
+      "options": [
+        {
+          "label": "Conflict overview (Recommended)",
+          "description": "Confirm with “Finish resolving,” then show resolved files and an enabled Continue rebase action."
+        },
+        {
+          "label": "Continue rebase",
+          "description": "Confirm with “Continue rebase,” then advance the operation immediately."
+        }
+      ],
+      "isOther": true
+    }
+  ]
+}
+```
+
+❯ Implement [plan](./plans/003_update.md).
+
+› k
+#### S01 Dashboard
+- there's still a leading `──` bar between top bar and content.
+- `↑0 ↓3 origin` is white on white, not readable (fix all similar pages, too)
+
+#### S30 Path picker & S30-taken Path picker · path taken
+- The gray path should not gray the overlay's `│` borders.
+
+#### Generally
+- write hotkeys as `Key) label` with `Key)`= inverted / background highlight
+- make the hotkey bar have gray background (like the top bar) where there's no key inversion (black text on white)
+- changes like the `paseo ✓` color need to be applied to all pages.
+
+› Document your learnings, changes, decisions to a `ai/plans/004_….md` file, so a later agent can pick it up for building the real application.
+
