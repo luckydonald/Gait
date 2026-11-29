@@ -127,3 +127,4 @@ Each phase lists the screens it delivers; compare each with its HTML mock (same 
 ## Decisions taken during implementation
 
 - Phase 0 uses Pyright in strict mode for the phase gate. The startup chrome displays the supplied path, available Paseo indicator and quit binding. Repository context and the rest of the bindings arrive with phase 2.
+- Phase 1 uses Paseo 0.18.1's `workspaceId`, `cwd` and `name` fields for workspace matching and `id`, `workspaceId` and `status` for agents. Fixture workspaces use local isolation so archiving leaves Git worktree teardown to the fixture.

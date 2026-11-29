@@ -1,0 +1,10 @@
+[
+  {
+    "background": true,
+    "cwd": "/tmp/gait-demo/DTB-polls",
+    "isolation": "local",
+    "name": "gait-test-example-feature",
+    "project": null,
+    "workspaceId": "workspace-feature"
+  }
+]

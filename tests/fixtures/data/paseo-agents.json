@@ -1,0 +1,15 @@
+[
+  {
+    "background": true,
+    "created": "2025-11-27T12:00:00Z",
+    "cwd": "/tmp/gait-demo/DTB-polls",
+    "id": "agent-1",
+    "labels": {},
+    "name": "Polls",
+    "provider": "codex",
+    "shortId": "1",
+    "status": "idle",
+    "thinking": null,
+    "workspaceId": "workspace-feature"
+  }
+]
