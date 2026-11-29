@@ -1,0 +1,1 @@
+Background command "Run the full type check and test suite" completed (exit code 0)

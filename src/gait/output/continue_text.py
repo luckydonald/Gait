@@ -10,6 +10,7 @@ from rich.text import Text
 
 from gait.core.continuation import ContinueResult, Unresolved, pending_sha
 from gait.core.replay_worktrees import DestinationMoved
+from gait.core.settings_sync import SettingsReview
 from gait.core.shorten import shortest_path
 from gait.core.state import OperationState, StateStore, atomic_write
 
@@ -94,7 +95,13 @@ def continuation_report(result: ContinueResult) -> Text:
         line = f"gait: commit {index + 1}/{len(after.commits)} {sha[:8]} {word} as {after.replayed[sha][:8]}."
         if notes := after.prompt_notes.get(sha):
             line += " " + ", ".join(f"{path} auto-merged" for path in notes) + "."
+        if synced := after.settings_synced.get(sha):
+            line += f" Settings synced: {', '.join(synced)}."
         text.append(line + "\n", style="green")
+    # Operations started with Git don't record their replayed commits.
+    for sha, synced in after.settings_synced.items():
+        if sha not in after.replayed and synced != before.settings_synced.get(sha):
+            text.append(f"gait: settings synced: {', '.join(synced)}.\n", style="green")
     if result.unresolved:
         description = describe(after)
         if pending_sha(before) == pending_sha(after) and result.subject:
@@ -119,6 +126,20 @@ def destination_moved_report(error: DestinationMoved, path: Path) -> Text:
     text = Text(f"gait: {error}\n", style="yellow")
     text.append(f"  gait continue --restack{argument}    replay the resolved commits onto the new tip\n")
     text.append(f"  gait abort{argument}                 restore the original branch")
+    return text
+
+
+def settings_review_report(review: SettingsReview, path: Path) -> Text:
+    argument = f" {shlex.quote(str(path))}" if path != Path.cwd() else ""
+    text = Text("gait: syncing the AI tool settings would drop or restore entries.\n", style="yellow")
+    text.append(indent(review.report.losses(), "  ") + "\n\n")
+    for file in review.report.files:
+        for line in file.diff.splitlines():
+            style = "green" if line.startswith("+") else "red" if line.startswith("-") else ""
+            text.append(line + "\n", style=style)
+    text.append(f"\n  gait continue --sync-settings{argument}         apply this sync and commit\n")
+    text.append(f"  gait continue --skip-settings-sync{argument}    commit without it\n")
+    text.append(f"  gait abort{argument}                            restore the original branch")
     return text
 
 

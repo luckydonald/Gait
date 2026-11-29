@@ -14,9 +14,12 @@ from gait.core.continuation import NoOperation, continue_operation, pending_sha,
 from gait.core.git.repo import Repository
 from gait.core.replay_worktrees import DestinationMoved
 from gait.core.sequencer import Sequencer
+from gait.core.settings_sync import SettingsChoice, SettingsReview
 from gait.core.state import StateStore
 from gait.output.cleanup_text import cleanup_command
-from gait.output.continue_text import console_output, continuation_report, destination_moved_report, no_terminal, save_handoff, status_report
+from gait.output.continue_text import (
+    console_output, continuation_report, destination_moved_report, no_terminal, save_handoff, settings_review_report, status_report,
+)
 
 COMMANDS = {"continue", "resolve", "abort", "status"}
 
@@ -25,7 +28,9 @@ async def abort(path: Path, color: str = "auto") -> int:
     return await command("abort", path, color)
 
 
-async def command(action: str, path: Path, color: str, *, restack: bool = False) -> int:
+async def command(
+    action: str, path: Path, color: str, *, restack: bool = False, settings_choice: SettingsChoice | None = None,
+) -> int:
     try:
         repo = await Repository.open(path)
         if action == "abort":
@@ -41,7 +46,7 @@ async def command(action: str, path: Path, color: str, *, restack: bool = False)
             sequencer = Sequencer(repo)
             before_restack = sequencer.store.load_operation()
             await sequencer.restack()
-        result = await continue_operation(repo)
+        result = await continue_operation(repo, settings_choice)
         if before_restack is not None:
             result = replace(result, before=before_restack)
         output = continuation_report(result)
@@ -57,6 +62,9 @@ async def command(action: str, path: Path, color: str, *, restack: bool = False)
         return 2
     except DestinationMoved as error:
         console_output(destination_moved_report(error, path), color, error=True)
+        return 1
+    except SettingsReview as error:
+        console_output(settings_review_report(error, path), color, error=True)
         return 1
     except (OSError, RuntimeError, ValueError) as error:
         console_output(Text(f"gait: {error}", style="red"), color, error=True)
@@ -78,12 +86,24 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--version", action="version", version=f"gait {version('gait')}")
     parser.add_argument("--color", choices=("auto", "always", "never"), default="auto", help="color for console output")
     parser.add_argument("--restack", action="store_true", help="replay resolved commits onto a moved destination (continue only)")
+    settings = parser.add_mutually_exclusive_group()
+    settings.add_argument(
+        "--sync-settings", dest="settings_choice", action="store_const", const="apply",
+        help="apply the reviewed AI settings sync (continue only)",
+    )
+    settings.add_argument(
+        "--skip-settings-sync", dest="settings_choice", action="store_const", const="skip",
+        help="commit without the reviewed AI settings sync (continue only)",
+    )
     parser.add_argument("action", nargs="?", help="checkout path or continue, resolve, abort, status, cleanup")
     parser.add_argument("argument", nargs="?", help="checkout path for a command, or branch for cleanup")
     arguments = parser.parse_intermixed_args(argv)
     action = arguments.action
     if arguments.restack and action != "continue":
         parser.error("--restack requires gait continue")
+    settings_choice: SettingsChoice | None = arguments.settings_choice
+    if settings_choice and action != "continue":
+        parser.error("--sync-settings and --skip-settings-sync require gait continue")
     color = arguments.color
     argument = arguments.argument
     cleanup_branch = None
@@ -97,7 +117,7 @@ def main(argv: list[str] | None = None) -> int:
     elif action in COMMANDS:
         path = Path(argument) if argument else Path.cwd()
         if action != "resolve":
-            return asyncio.run(command(action, path, color, restack=arguments.restack))
+            return asyncio.run(command(action, path, color, restack=arguments.restack, settings_choice=settings_choice))
     else:
         if argument is not None:
             parser.error("provide at most one checkout path")

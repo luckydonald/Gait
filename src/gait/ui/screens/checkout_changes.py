@@ -17,8 +17,10 @@ from gait.core.git.inprogress import detect_operation
 from gait.core.git.repo import Repository, StatusEntry
 from gait.core.git.runner import CommandError
 from gait.core.operation import OperationError
+from gait.core.settings_sync import SettingsChoice, SettingsReport, sync_settings
 from gait.core.shorten import shortest_path
 from gait.ui.dialogs.confirm import ConfirmDialog
+from gait.ui.dialogs.settings_sync import SettingsSyncDialog
 from gait.ui.screens.base import BACK, GaitScreen, ListScreen
 from gait.ui.screens.browser import TreeEntry, build_tree_rows
 from gait.ui.theme import MAIN, PASEO
@@ -229,12 +231,47 @@ class CheckoutChanges(BindingLabels, ListScreen):
 
     async def action_commit(self) -> None:
         try:
-            expected = await self.staged_snapshot()
+            if not await self.staged_snapshot():
+                self.reason("There are no staged changes to commit.")
+                return
         except (OSError, RuntimeError) as error:
             self.reason(str(error))
             return
-        if not expected:
-            self.reason("There are no staged changes to commit.")
+        preview = await sync_settings(self.repo, apply=False)
+        if preview.warning:
+            self.reason(preview.warning)
+        if not preview.report.files:
+            await self.ask_message(preview.warning)
+            return
+
+        async def decided(choice: SettingsChoice | None) -> None:
+            if choice == "skip" or (choice == "apply" and await self.apply_settings(preview.report)):
+                await self.ask_message()
+
+        self.gait.push_screen(SettingsSyncDialog(preview.report), decided)
+
+    async def apply_settings(self, reviewed: SettingsReport) -> bool:
+        try:
+            await self.verify_checkout()
+            current = await sync_settings(self.repo, apply=False)
+            if not current.warning and current.report != reviewed:
+                raise OperationError("The settings changed while reviewing the sync. Review them and try again.")
+            applied = current if current.warning else await sync_settings(self.repo, apply=True)
+            if applied.warning:
+                raise OperationError(applied.warning)
+            await self.refresh_files()
+            self.clear_reason()
+        except (OSError, RuntimeError) as error:
+            self.reason(str(error))
+            return False
+        return True
+
+    async def ask_message(self, warning: str = "") -> None:
+        """Commit the changes staged right now, once the message is entered."""
+        try:
+            expected = await self.staged_snapshot()
+        except (OSError, RuntimeError) as error:
+            self.reason(str(error))
             return
 
         async def commit(message: str | None) -> None:
@@ -249,7 +286,7 @@ class CheckoutChanges(BindingLabels, ListScreen):
                 await self.refresh_files()
                 self.clear_reason()
             except (OSError, RuntimeError) as error:
-                self.reason(str(error))
+                self.reason(f"{error}\n{warning}" if warning else str(error))
 
         self.gait.push_screen(StagedCommitDialog(self.staged), commit)
 

@@ -7,6 +7,7 @@ from uuid import uuid4
 
 from gait.core.backup import create_backup_tag
 from gait.core.git.repo import Repository
+from gait.core.git.runner import CommandError
 from gait.core.operation import OperationError, OperationPlan
 from gait.core.replay_apply import apply_step, commit_step, retry_prompts
 from gait.core.replay_autostash import capture_autostash, restore_autostash
@@ -24,6 +25,7 @@ from gait.core.replay_worktrees import (
     restore_checkout,
     restore_destination,
 )
+from gait.core.settings_sync import SettingsChoice, settle_settings
 from gait.core.shorten import shortest_path
 from gait.core.state import CommitEdit, DestinationAutostash, OperationState, StateStore
 
@@ -32,6 +34,7 @@ from gait.core.state import CommitEdit, DestinationAutostash, OperationState, St
 class RunControl:
     pause_after_commit: bool = False
     notify: Callable[[OperationState], None] | None = field(default=None)
+    settings_choice: SettingsChoice | None = None
 
 
 class Sequencer:
@@ -177,9 +180,15 @@ class Sequencer:
     async def complete_step(self, checkout: Repository, state: OperationState, sha: str, control: RunControl) -> None:
         head = await checkout.resolve("HEAD")
         if head == state.step_head:
+            warning = await settle_settings(checkout, state, sha, control.settings_choice)
             state.step_tree = (await checkout.git.text("write-tree")).strip()
             self.save(state, control)
-            head = await commit_step(checkout, state, sha)
+            try:
+                head = await commit_step(checkout, state, sha)
+            except CommandError as error:
+                if not warning:
+                    raise
+                raise OperationError(f"{error}\n{warning}") from error
         else:
             commit = (await checkout.log(head, 1))[0]
             tree = (await checkout.git.text("rev-parse", f"{head}^{{tree}}")).strip()
@@ -190,6 +199,7 @@ class Sequencer:
         state.index += 1
         state.step_head = ""
         state.step_tree = ""
+        state.settings_review = ""
         state.phase = "paused" if control.pause_after_commit else "ready"
         self.save(state, control)
 
@@ -269,6 +279,8 @@ class Sequencer:
             state.draft_digest = ""
             state.paused_at = ""
             state.pause_files.clear()
+            state.settings_synced.clear()
+            state.settings_review = ""
             state.last_error = ""
             state.phase = "ready"
             self.store.save_operation(state)

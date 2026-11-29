@@ -70,6 +70,8 @@ class OperationState(BaseModel):
     edits: dict[str, CommitEdit] = Field(default_factory=dict)
     prompt_notes: dict[str, dict[str, int]] = Field(default_factory=dict)
     manual_conflicts: list[str] = Field(default_factory=list)
+    settings_synced: dict[str, list[str]] = Field(default_factory=dict)
+    settings_review: str = ""
     last_error: str = ""
     replayed: dict[str, str] = Field(default_factory=dict)
     paused_at: str = ""

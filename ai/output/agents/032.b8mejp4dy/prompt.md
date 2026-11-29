@@ -1,0 +1,1 @@
+Background command "Run type check and all tests on the rebased tree" completed (exit code 0)

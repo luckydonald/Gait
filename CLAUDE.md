@@ -31,6 +31,13 @@ The dashboard handles unavailable actions before delegating to `GaitApp.dashboar
 `src/gait/ui/screens/remotes.py` reloads branch tracking when its screen resumes, and reuses the commit, fetch, and pull screens.
 `src/gait/core/remotes.py` matches remote refs to the longest configured remote name and strips credentials from displayed fetch URLs.
 
+## AI tool settings sync
+
+- `src/gait/core/settings_sync.py` imports `scripts/°base/ai/settings/°settings_lib/api.py` from the checkout being committed. It only runs if `refs/remotes/base/base` exists, and any failure of the script becomes a warning.
+- The script owns the list of settings files and decides what a sync would drop or restore. Don't repeat those rules in Gait. When the signature or report shape of `api.sync` changes, raise `API_VERSION` on both sides.
+- `settle_settings` runs before `Sequencer.complete_step` writes the tree and before `continue_adopted`. A lossy result raises `SettingsReview`, and a choice only counts while the report matches the stored digest.
+- The library belongs to luckydonald/base. Commit changes to it here and in the base checkout.
+
 ## Cleanup and continuation
 
 - `src/gait/core/cleanup.py` owns the cleanup order and rechecks the refs and worktree before each action. Both the terminal UI and shell command use it.

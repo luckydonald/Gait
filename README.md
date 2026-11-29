@@ -63,6 +63,31 @@ Press `a` for **auto all**, Enter or `y` to confirm one step, `n` to skip it, or
 Automatic cleanup pauses for confirmation before removing a dirty checkout and stops if a step fails.
 Available steps include archiving a Paseo workspace, removing a Git worktree, deleting the merged branch, and clearing its saved operation and handoff. Backup tags remain available.
 
+## Compatibility with luckydonald/base
+
+Gait is compatible with repositories built on [luckydonald/base](https://github.com/luckydonald/base).
+
+- Updating a branch from `base/base` suggests a merge or a rebase, depending on how the branch got the base before.
+- Conflicts in the `ai/prompt.md` logs are merged automatically.
+- The AI tool settings are synced before committing, so that the settings check of the pre-commit hook passes.
+
+### AI tool settings sync
+
+When a rebase, merge or cherry-pick commits a change to a settings file, Gait runs the checkout's own settings sync and stages the result.
+Gait asks the script which files are settings, so the script has to be recent enough to offer `°settings_lib/api.py`.
+An older or broken script is skipped, and its warning is shown if the commit then fails.
+
+If the sync would drop an entry, or bring back one the commit removes, Gait stops and shows the diff.
+Choose **apply sync** or **commit without sync** in the terminal UI, or run one of these in the shell.
+
+```sh
+gait continue --sync-settings
+gait continue --skip-settings-sync
+```
+
+**commit staged…** in the checkout changes screen offers the same preview before asking for the commit message.
+Patch transfers are left unchanged, because `git am` doesn't run the pre-commit hook.
+
 ## Develop
 
 ```sh

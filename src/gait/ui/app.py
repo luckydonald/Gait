@@ -34,6 +34,7 @@ from gait.core.pull import (
 )
 from gait.core.repositories import remember_repository, resolved_path
 from gait.core.sequencer import Sequencer
+from gait.core.settings_sync import SettingsChoice, SettingsReview
 from gait.core.editing.excerpt import Scratch
 from gait.core.editing.rename_file import parse_rename, render_rename
 from gait.core.rewrite import initial_messages, pushed_commits
@@ -47,6 +48,7 @@ from gait.ui.dialogs.cherry import CherryDialog, CherryRequest
 from gait.ui.dialogs.confirm import ConfirmDialog
 from gait.ui.dialogs.help import HelpDialog
 from gait.ui.dialogs.resume import ResumeAction, ResumeDialog
+from gait.ui.dialogs.settings_sync import SettingsSyncDialog
 from gait.ui.dialogs.whole_file import WholeFilePicker
 from gait.ui.screens.base import HELP, QUIT, GaitScreen
 from gait.ui.screens.browser import FileBrowser
@@ -225,13 +227,23 @@ class GaitApp(App[None]):
         elif choice == "check" and isinstance(self.screen, GaitScreen):
             await self.run_continue_check(self.screen)
 
-    async def run_continue_check(self, screen: GaitScreen) -> None:
+    async def run_continue_check(self, screen: GaitScreen, settings_choice: SettingsChoice | None = None) -> None:
         try:
-            result = await continue_operation(self.view.repo)
+            result = await continue_operation(self.view.repo, settings_choice)
         except DestinationMoved:
             state = Sequencer(self.view.repo).active_state()
             self.operation = state
             await self.show_progress(state, replace=isinstance(screen, ConflictOverview))
+            return
+        except SettingsReview as review:
+            self.operation = StateStore(self.view.repo).load_operation()
+
+            async def decided(choice: SettingsChoice | None) -> None:
+                if choice:
+                    await self.run_continue_check(screen, choice)
+
+            screen.reason("The AI tool settings sync needs your decision.")
+            self.push_screen(SettingsSyncDialog(review.report), decided)
             return
         except (OSError, RuntimeError, ValueError) as error:
             screen.reason(str(error))

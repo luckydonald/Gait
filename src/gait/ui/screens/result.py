@@ -70,6 +70,8 @@ class OperationResult(BindingLabels, GaitScreen):
         text = Text()
         if state.adopted:
             text.append(f" ✓ Git {state.kind} completed at {state.result_head[:8]}")
+            if state.settings_synced:
+                text.append(f"\n ✓ AI tool settings synced in {len(state.settings_synced)} commit(s)")
             return text
         if state.kind == "rebase":
             count = len(state.commits)
@@ -83,6 +85,8 @@ class OperationResult(BindingLabels, GaitScreen):
         if state.prompt_notes:
             paths = ", ".join(sorted({path for notes in state.prompt_notes.values() for path in notes})) or "ai/prompt.md"
             text.append(f" ✓ {paths} auto-merged in {len(state.prompt_notes)} commit(s)\n")
+        if state.settings_synced:
+            text.append(f" ✓ AI tool settings synced in {len(state.settings_synced)} commit(s)\n")
         if state.manual_conflicts:
             text.append(f" ✓ {len(state.manual_conflicts)} conflict step(s) resolved manually\n")
         if stash := state.autostash:

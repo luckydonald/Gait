@@ -8,6 +8,7 @@ from gait.core.git.repo import Repository
 from gait.core.git.runner import CommandError
 from gait.core.operation import OperationError
 from gait.core.replay_worktrees import operation_checkout
+from gait.core.settings_sync import SettingsChoice, SettingsReview, settle_settings
 from gait.core.state import OperationState, StateStore, atomic_write
 
 HEAD_MARKERS = {
@@ -76,7 +77,9 @@ async def adopt_operation(repo: Repository, path: Path) -> OperationState:
         return state
 
 
-async def continue_adopted(repo: Repository, state: OperationState) -> OperationState:
+async def continue_adopted(
+    repo: Repository, state: OperationState, settings_choice: SettingsChoice | None = None,
+) -> OperationState:
     store = StateStore(repo)
     with store.operation_lock():
         current = store.load_operation()
@@ -87,6 +90,14 @@ async def continue_adopted(repo: Repository, state: OperationState) -> Operation
         if (await checkout.status()).unmerged:
             return current
         if operation is not None:
+            try:
+                warning = await settle_settings(checkout, current, current.source_head, settings_choice)
+            except SettingsReview as error:
+                current.last_error = str(error)
+                store.save_operation(current)
+                raise
+            current.last_error = ""
+            store.save_operation(current)
             pending = current.edits.get("merge" if current.kind == "merge" else current.source_head)
             env = {"GIT_EDITOR": "true", "GIT_SEQUENCE_EDITOR": "true"}
             if pending:
@@ -114,11 +125,15 @@ async def continue_adopted(repo: Repository, state: OperationState) -> Operation
                 next_state = await adopted_state(checkout, remaining)
                 next_state.operation_id = current.operation_id
                 next_state.resolutions = current.resolutions
+                next_state.settings_synced = current.settings_synced
                 store.save_operation(next_state)
                 return next_state
             if result.returncode:
+                if warning:
+                    raise OperationError(f"{CommandError(result)}\n{warning}")
                 raise CommandError(result)
         current.phase = "completed"
+        current.settings_review = ""
         current.result_head = await checkout.resolve("HEAD")
         store.save_operation(current)
         return current
