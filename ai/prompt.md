@@ -502,3 +502,5 @@ The remaining design question is whether to train `git rerere` from prior base m
 &lt;/agent-response&gt;
 </paseo-system>
 
+› Summarize your learnings into @ai/memories/
+
