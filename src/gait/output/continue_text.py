@@ -8,6 +8,7 @@ from rich.console import Console
 from rich.text import Text
 
 from gait.core.continuation import ContinueResult, Unresolved, pending_sha
+from gait.core.replay_worktrees import DestinationMoved
 from gait.core.shorten import shortest_path
 from gait.core.state import OperationState, StateStore
 
@@ -57,6 +58,8 @@ def unresolved_rows(items: tuple[Unresolved, ...]) -> Text:
 def continuation_report(result: ContinueResult) -> Text:
     text = Text()
     before, after = result.before, result.after
+    if before.destination_head != after.destination_head:
+        text.append(f"gait: replayed onto the new {after.destination} tip {after.destination_head[:8]}.\n", style="blue")
     for index, sha in enumerate(after.commits):
         if sha in before.replayed or sha not in after.replayed:
             continue
@@ -81,6 +84,14 @@ def continuation_report(result: ContinueResult) -> Text:
             f"gait: done. Run `gait cleanup {after.branch}` or `gait` for the interactive cleanup.",
             style="green",
         )
+    return text
+
+
+def destination_moved_report(error: DestinationMoved, path: Path) -> Text:
+    argument = f" {shlex.quote(str(path))}" if path != Path.cwd() else ""
+    text = Text(f"gait: {error}\n", style="yellow")
+    text.append(f"  gait continue --restack{argument}    replay the resolved commits onto the new tip\n")
+    text.append(f"  gait abort{argument}                 restore the original branch")
     return text
 
 

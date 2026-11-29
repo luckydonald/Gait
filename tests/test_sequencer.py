@@ -7,6 +7,7 @@ import pytest
 from gait.core.git.repo import Repository
 from gait.core.operation import OperationError, OperationPlan, prepare_operation
 from gait.core.replay_apply import MERGE_MESSAGE
+from gait.core.replay_worktrees import DestinationMoved
 from gait.core.sequencer import RunControl, Sequencer
 from gait.core.state import CommitEdit, OperationKind, OperationState
 from gait.core import replay_apply
@@ -171,7 +172,7 @@ async def test_failed_fast_forward_does_not_overwrite_other_changes(isolated_dem
     await seq.advance(RunControl(True))
     await repo.git.run("commit", "--allow-empty", "-m", "Outside Gait")
     other_head = await repo.resolve("HEAD")
-    with pytest.raises(OperationError, match="changed since Gait started"):
+    with pytest.raises(DestinationMoved, match="changed since Gait started") as caught:
         state = await seq.advance(resume=True)
         assert state.phase == "conflict"
         worktree = await Repository.open(state.worktree)
@@ -180,10 +181,131 @@ async def test_failed_fast_forward_does_not_overwrite_other_changes(isolated_dem
             await worktree.git.run("add", "--", path.as_posix())
         await seq.advance()
 
+    assert caught.value.old_tip == demo.main_tip
+    assert caught.value.new_tip == other_head and caught.value.count == 1
+    assert await repo.resolve("feature/polls") == demo.branch_tip
     await seq.abort()
 
     assert await repo.resolve("deploy4") == other_head
     assert await repo.resolve("feature/polls") == demo.branch_tip
+
+
+async def stage_poll_resolution(seq: Sequencer, state: OperationState) -> None:
+    checkout = await Repository.open(state.worktree)
+    for path in await seq.conflicts(state):
+        (checkout.root / path).write_text("RESOLVED = True\n")
+        await checkout.git.run("add", "--", path.as_posix())
+
+
+@pytest.mark.parametrize("checkpoint", ["normal", "old-code", "already-switched"])
+async def test_restack_keeps_resolutions_and_edited_author(isolated_demo: DemoRepo, checkpoint: str) -> None:
+    demo = isolated_demo
+    repo = await Repository.open(demo.main)
+    seq = Sequencer(repo)
+    plan = await plan_for(repo, "rebase")
+    edited = plan.commits[2].sha
+    await seq.start(plan, {edited: CommitEdit(message="Resolved polls", author_name="Replay Editor")})
+    conflict = await seq.advance()
+    first_move = commit(demo.main, demo.env, "Update main prompt", {
+        "ai/prompt.md": (demo.main / "ai/prompt.md").read_text() + "\nLater main prompt.\n",
+    })
+    new_tip = commit(demo.main, demo.env, "Destination work", {"destination.txt": "Keep this\n"})
+    await stage_poll_resolution(seq, conflict)
+    with pytest.raises(DestinationMoved) as caught:
+        await seq.advance()
+    assert caught.value.new_tip == new_tip and caught.value.count == 2
+    finished = seq.active_state()
+    if checkpoint == "old-code":
+        await repo.git.run("update-ref", finished.checkout_ref, finished.result_head, finished.source_head)
+    elif checkpoint == "already-switched":
+        checkout = await Repository.open(finished.worktree)
+        await checkout.git.run("switch", "--detach", new_tip)
+
+    ready = await seq.restack()
+    assert ready.phase == "ready" and ready.index == 0 and not ready.replayed and not ready.result_head
+    assert ready.commits == [finished.replayed[sha] for sha in finished.commits]
+    assert ready.edits == {finished.replayed[edited]: finished.edits[edited]}
+    assert ready.prompt_notes == finished.prompt_notes and ready.manual_conflicts == finished.manual_conflicts
+    assert ready.backup == finished.backup and ready.source_head == demo.branch_tip
+    assert await repo.resolve(f"bak/{finished.result_head}") == finished.result_head
+    assert await repo.resolve("feature/polls") == demo.branch_tip
+
+    final = await seq.advance()
+    assert final.phase == "completed" and final.destination_moved
+    assert final.destination_head == new_tip
+    assert await repo.resolve("deploy4") == await repo.resolve("feature/polls") == final.result_head
+    assert await repo.resolve("deploy4~4") == new_tip and await repo.resolve("deploy4~5") == first_move
+    resolved = (await repo.log("deploy4~1", 1))[0]
+    assert resolved.subject == "Resolved polls" and resolved.author == "Replay Editor"
+    assert (demo.main / "bot/polls.py").read_text() == "RESOLVED = True\n"
+    assert (demo.main / "ai/prompt.md").read_text().endswith("Later main prompt.\n\nBranch prompt.\n")
+    assert final.prompt_notes[finished.replayed[edited]] == {"ai/prompt.md": 2}
+
+
+async def test_restack_can_conflict_and_abort_to_the_original_branch(isolated_demo: DemoRepo) -> None:
+    demo = isolated_demo
+    repo = await Repository.open(demo.main)
+    seq = Sequencer(repo)
+    await seq.start(await plan_for(repo, "rebase"))
+    conflict = await seq.advance()
+    new_tip = commit(demo.main, demo.env, "Revise wording again", {"bot/polls.py": "DESTINATION = True\n"})
+    await stage_poll_resolution(seq, conflict)
+    with pytest.raises(DestinationMoved):
+        await seq.advance()
+    old_result = seq.active_state().result_head
+    await seq.restack()
+
+    stopped = await seq.advance()
+    assert stopped.phase == "conflict"
+    assert await seq.conflicts(stopped) == (Path("bot/polls.py"),)
+    assert len(stopped.manual_conflicts) == 2
+    await seq.abort()
+
+    assert await repo.resolve("feature/polls") == demo.branch_tip
+    assert await repo.resolve("deploy4") == new_tip
+    assert await repo.resolve(f"bak/{old_result}") == old_result
+    checkout = await Repository.open(demo.feature)
+    assert (await checkout.status()).branch == "feature/polls"
+    assert not (await checkout.status()).dirty and seq.store.load_operation() is None
+
+
+async def test_finish_preserves_destination_that_already_contains_result(isolated_demo: DemoRepo) -> None:
+    demo = isolated_demo
+    repo = await Repository.open(demo.main)
+    seq = Sequencer(repo)
+    await seq.start(await plan_for(repo, "rebase"))
+    conflict = await seq.advance()
+    await stage_poll_resolution(seq, conflict)
+    await seq.advance(RunControl(True))
+    paused = await seq.advance(RunControl(True), resume=True)
+    checkout = await Repository.open(paused.worktree)
+    replay_tip = await checkout.resolve("HEAD")
+    await repo.git.run("merge", "--ff-only", replay_tip)
+    new_tip = commit(demo.main, demo.env, "Follow-up", {"destination.txt": "Keep this\n"})
+
+    complete = await seq.advance(resume=True)
+    assert complete.phase == "completed" and not complete.destination_moved
+    assert await repo.resolve("deploy4") == new_tip
+    assert await repo.resolve("feature/polls") == complete.result_head == replay_tip
+
+
+async def test_finish_and_restack_refuse_rewritten_destination(isolated_demo: DemoRepo) -> None:
+    demo = isolated_demo
+    repo = await Repository.open(demo.main)
+    seq = Sequencer(repo)
+    await seq.start(await plan_for(repo, "rebase"))
+    conflict = await seq.advance()
+    await repo.git.run("reset", "--keep", demo.fork)
+    rewritten = commit(demo.main, demo.env, "Different destination history", {"destination.txt": "Keep this\n"})
+    await stage_poll_resolution(seq, conflict)
+
+    for action in (seq.advance, seq.restack):
+        with pytest.raises(OperationError, match="changed since Gait started.*rewritten.*gait abort") as caught:
+            await action()
+        assert not isinstance(caught.value, DestinationMoved)
+    assert await repo.resolve("feature/polls") == demo.branch_tip
+    await seq.abort()
+    assert await repo.resolve("deploy4") == rewritten
 
 
 async def test_rejects_dirty_worktree_and_stale_preview(isolated_demo: DemoRepo) -> None:

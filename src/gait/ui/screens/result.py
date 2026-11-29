@@ -74,8 +74,10 @@ class OperationResult(BindingLabels, GaitScreen):
         if state.kind == "rebase":
             count = len(state.commits)
             text.append(f" ✓ {state.branch} rebased onto {state.destination} ({count} {'commit' if count == 1 else 'commits'})\n")
-            if state.fast_forward_destination:
+            if state.destination_moved:
                 text.append(f" ✓ {state.destination} fast-forwarded {state.destination_head[:7]} → {state.result_head[:7]}\n")
+            elif state.fast_forward_destination:
+                text.append(f" ✓ {state.destination} already contains {state.result_head[:7]}\n")
         else:
             text.append(f" ✓ {state.branch} {'merged' if state.kind == 'merge' else 'cherry-picked'} into {state.destination}\n")
         if state.prompt_notes:

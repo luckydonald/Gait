@@ -26,7 +26,7 @@ from gait.core.fetch import FetchReport
 from gait.core.git.details import CommitDetails, commit_patch
 from gait.core.git.repo import Branch, Commit, Repository
 from gait.core.git.runner import CommandError
-from gait.core.replay_worktrees import FAST_FORWARD_DESTINATION, DirtyCheckout, operation_checkout
+from gait.core.replay_worktrees import FAST_FORWARD_DESTINATION, DestinationMoved, DirtyCheckout, operation_checkout
 from gait.core.operation import OperationError, OperationPlan
 from gait.core.pull import (
     PullPreview, PullStrategy, compare_upstream, fast_forward_pull, overwrite_upstream, prepare_pull, pull_operation,
@@ -184,6 +184,11 @@ class GaitApp(App[None]):
     async def run_continue_check(self, screen: GaitScreen) -> None:
         try:
             result = await continue_operation(self.view.repo)
+        except DestinationMoved:
+            state = Sequencer(self.view.repo).active_state()
+            self.operation = state
+            await self.show_progress(state, replace=isinstance(screen, ConflictOverview))
+            return
         except (OSError, RuntimeError, ValueError) as error:
             screen.reason(str(error))
             return

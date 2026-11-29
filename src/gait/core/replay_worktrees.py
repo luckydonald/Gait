@@ -4,6 +4,7 @@ from pathlib import Path
 
 from gait.core.git.inprogress import detect_operation
 from gait.core.git.repo import Repository, Worktree
+from gait.core.git.runner import CommandError
 from gait.core.operation import OperationError
 from gait.core.shorten import shortest_path
 from gait.core.state import OperationState
@@ -16,6 +17,34 @@ class DirtyCheckout(OperationError):
         super().__init__(f"{description} has uncommitted changes at {shortest_path(repo.root)}.")
         self.repo = repo
         self.description = description
+
+
+class DestinationMoved(OperationError):
+    def __init__(self, destination: str, old_tip: str, new_tip: str, count: int) -> None:
+        commits = "commit" if count == 1 else "commits"
+        super().__init__(
+            f"{destination} changed since Gait started ({old_tip[:8]} → {new_tip[:8]}, {count} new {commits})."
+        )
+        self.old_tip = old_tip
+        self.new_tip = new_tip
+        self.count = count
+
+
+async def is_ancestor(repo: Repository, ancestor: str, tip: str) -> bool:
+    result = await repo.git.run("merge-base", "--is-ancestor", ancestor, tip, check=False)
+    if result.returncode not in {0, 1}:
+        raise CommandError(result)
+    return result.returncode == 0
+
+
+async def finish_destination_tip(repo: Repository, state: OperationState) -> str:
+    tip = await repo.resolve(state.destination_ref)
+    if tip in {state.destination_head, state.result_head} or await is_ancestor(repo, state.result_head, tip):
+        return tip
+    if await is_ancestor(repo, state.destination_head, tip):
+        count = int(await repo.git.text("rev-list", "--count", f"{state.destination_head}..{tip}"))
+        raise DestinationMoved(state.destination, state.destination_head, tip, count)
+    raise OperationError(f"{state.destination} changed since Gait started. Its history was rewritten. Run gait abort.")
 
 
 async def checkout_for(repo: Repository, ref: str) -> Worktree | None:
@@ -76,8 +105,7 @@ async def fast_forward(repo: Repository, ref: str, old: str, new: str) -> None:
         raise OperationError(f"{local_name(ref)} changed since Gait started.")
     tree = await checkout_for(repo, ref)
     if tree is None:
-        ancestor = await repo.git.run("merge-base", "--is-ancestor", old, new, check=False)
-        if ancestor.returncode:
+        if not await is_ancestor(repo, old, new):
             raise OperationError(f"{local_name(ref)} cannot fast-forward to {new[:8]}.")
         await move_ref(repo, ref, old, new)
         return

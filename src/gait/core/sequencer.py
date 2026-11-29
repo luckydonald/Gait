@@ -12,9 +12,11 @@ from gait.core.replay_apply import apply_step, commit_step, retry_prompts
 from gait.core.replay_autostash import capture_autostash, restore_autostash
 from gait.core.replay_worktrees import (
     FAST_FORWARD_DESTINATION,
+    DestinationMoved,
     attach_or_remove,
     checkout_for,
     fast_forward,
+    finish_destination_tip,
     move_ref,
     operation_checkout,
     prepare_checkout,
@@ -114,10 +116,10 @@ class Sequencer:
     async def run(self, state: OperationState, control: RunControl, *, resume: bool) -> OperationState:
         if state.phase == "completed" or (state.phase == "paused" and not resume):
             return state
-        if (stash := state.autostash) is not None and not stash.sha:
-            await capture_autostash(self.repo, state, stash, self.store)
         if state.phase == "finishing":
             return await self.finish(state, control)
+        if (stash := state.autostash) is not None and not stash.sha:
+            await capture_autostash(self.repo, state, stash, self.store)
         if state.phase == "setup":
             if stash is not None:
                 destination = await operation_checkout(self.repo, stash.path)
@@ -192,6 +194,11 @@ class Sequencer:
         self.save(state, control)
 
     async def finish(self, state: OperationState, control: RunControl) -> OperationState:
+        destination_tip = None
+        if state.kind == "rebase" and state.fast_forward_destination:
+            destination_tip = await finish_destination_tip(self.repo, state)
+            if destination_tip == state.destination_head and (stash := state.autostash) is not None and not stash.sha:
+                await capture_autostash(self.repo, state, stash, self.store)
         checkout = None
         if state.worktree.exists():
             checkout = await operation_checkout(self.repo, state.worktree)
@@ -208,16 +215,64 @@ class Sequencer:
             await create_backup_tag(self.repo, state.result_head)
         else:
             await move_ref(self.repo, state.checkout_ref, old, state.result_head)
-        if state.kind == "rebase" and state.fast_forward_destination:
+        if destination_tip in {state.destination_head, state.result_head}:
             await fast_forward(self.repo, state.destination_ref, state.destination_head, state.result_head)
+            destination_tip = state.result_head
             state.destination_moved = True
             self.save(state, control)
         if checkout is not None:
             await attach_or_remove(self.repo, state, checkout)
-        await restore_autostash(self.repo, state, state.result_head, self.store)
+        await restore_autostash(self.repo, state, destination_tip or state.result_head, self.store)
         state.phase = "completed"
         self.save(state, control)
         return state
+
+    async def restack(self) -> OperationState:
+        with self.store.operation_lock():
+            state = self.store.load_operation()
+            if state is None or state.phase != "finishing" or state.kind != "rebase" or not state.fast_forward_destination:
+                raise OperationError("There is nothing to replay onto a moved destination.")
+            try:
+                await finish_destination_tip(self.repo, state)
+            except DestinationMoved as moved:
+                tip = moved.new_tip
+            else:
+                raise OperationError("There is nothing to replay onto a moved destination.")
+
+            checkout = await operation_checkout(self.repo, state.worktree)
+            await require_clean(checkout, "The replay checkout")
+            status = await checkout.status()
+            if status.branch is not None or status.head not in {state.result_head, tip}:
+                raise OperationError("The replay checkout changed before Gait could replay onto the moved destination.")
+            commits = [state.replayed[sha] for sha in state.commits]
+            edits = {state.replayed[sha]: edit for sha, edit in state.edits.items() if sha in state.replayed}
+            source_tip = await self.repo.resolve(state.checkout_ref)
+            if source_tip not in {state.source_head, state.result_head}:
+                raise OperationError(f"{state.branch} changed outside Gait. Restore its original tip to continue.")
+            await create_backup_tag(self.repo, state.result_head)
+            if source_tip != state.source_head:
+                assigned = await checkout_for(self.repo, state.checkout_ref)
+                if assigned is not None:
+                    raise OperationError(f"The replay branch is now checked out at {shortest_path(assigned.path)}.")
+                await move_ref(self.repo, state.checkout_ref, state.result_head, state.source_head)
+            if status.head != tip:
+                await checkout.git.run("switch", "--detach", tip)
+
+            state.commits = commits
+            state.edits = edits
+            state.destination_head = tip
+            state.destination_moved = False
+            state.index = 0
+            state.replayed.clear()
+            state.result_head = ""
+            state.draft_step = ""
+            state.draft_digest = ""
+            state.paused_at = ""
+            state.pause_files.clear()
+            state.last_error = ""
+            state.phase = "ready"
+            self.store.save_operation(state)
+            return state
 
     async def abort(self) -> OperationState:
         with self.store.operation_lock():

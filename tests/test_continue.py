@@ -117,6 +117,36 @@ async def test_cli_refreshes_draft_only_for_a_new_conflict(isolated_demo: DemoRe
     assert final.subject == "Resolved documentation" and final.author == "Second Editor"
 
 
+async def test_cli_offers_restack_and_reports_new_destination(isolated_demo: DemoRepo) -> None:
+    demo = isolated_demo
+    await start_conflict(demo)
+    repo = await Repository.open(demo.main)
+    await prepare_handoff(repo, now=NOW)
+    premature = run_gait(demo.main, "continue", "--restack")
+    assert premature.returncode == 1 and "nothing to replay" in premature.stderr
+    new_tip = commit(demo.main, demo.env, "Keep destination work", {"destination.txt": "Keep this\n"})
+    resolve_files(demo.feature)
+
+    blocked = run_gait(demo.main, "continue")
+    assert blocked.returncode == 1 and not blocked.stdout
+    assert blocked.stderr.startswith(f"gait: deploy4 changed since Gait started ({demo.main_tip[:8]} → {new_tip[:8]}, 1 new commit).")
+    assert "gait continue --restack" in blocked.stderr and "gait abort" in blocked.stderr
+    assert await repo.resolve("feature/polls") == demo.branch_tip
+
+    done = run_gait(demo.main, "continue", "--restack")
+    assert done.returncode == 0 and not done.stderr
+    assert f"gait: replayed onto the new deploy4 tip {new_tip[:8]}." in done.stdout
+    assert "gait: fast-forwarded deploy4" in done.stdout
+    assert await repo.resolve("deploy4~4") == new_tip
+    assert "resolved in shell" in (demo.main / "bot/polls.py").read_text()
+
+
+@pytest.mark.parametrize("action", [(), ("abort",), ("resolve",), ("status",), ("cleanup", "feature/polls")])
+def test_restack_requires_continue(demo_repo: DemoRepo, action: tuple[str, ...]) -> None:
+    result = run_gait(demo_repo.main, *action, "--restack")
+    assert result.returncode == 2 and "--restack requires gait continue" in result.stderr
+
+
 async def test_saved_resume_prompt_returns_to_resolver(stable_ui: DemoRepo) -> None:
     await start_conflict(stable_ui)
     app = GaitApp(stable_ui.main, resume_prompt=True, resolve=True)

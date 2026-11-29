@@ -14,16 +14,17 @@ from gait.core.state import OperationKind, OperationPhase, OperationState
 from gait.ui.app import GaitApp
 from gait.ui.dialogs.confirm import ConfirmDialog
 from gait.ui.dialogs.picker import PickerDialog
+from gait.ui.dialogs.resume import ResumeDialog
 from gait.ui.screens.conflict import ConflictOverview
 from gait.ui.screens.dashboard import Dashboard
 from gait.ui.screens.preview import OperationPreview
 from gait.ui.screens.progress import Progress
 from gait.ui.screens.result import OperationResult
 from gait.ui.screens.setup import OperationSetup
-from gait.ui.widgets.chrome import KeyFooter
-from tests.fixtures.demo_repo import DemoRepo, git
+from gait.ui.widgets.chrome import KeyFooter, ReasonBanner
+from tests.fixtures.demo_repo import DemoRepo, commit, git
 from tests.test_navigation import stable_ui as stable_ui
-from tests.test_sequencer import plan_for
+from tests.test_sequencer import plan_for, stage_poll_resolution
 from tests.test_skeleton import SnapCompare
 
 
@@ -118,6 +119,77 @@ async def test_abort_cli_adopted_git_merge(isolated_demo: DemoRepo) -> None:
     assert result.returncode == 0
     assert result.stdout == "gait: merge aborted. Git restored DTB-polls.\n"
     assert not (await repo.status()).dirty
+
+
+async def prepare_destination_move(demo: DemoRepo) -> OperationState:
+    repo = await Repository.open(demo.main)
+    seq = Sequencer(repo)
+    await seq.start(await plan_for(repo, "rebase"))
+    conflict = await seq.advance()
+    assert conflict.phase == "conflict"
+    commit(demo.main, demo.env, "Destination update", {"destination.txt": "New work\n"})
+    await stage_poll_resolution(seq, conflict)
+    return conflict
+
+
+async def wait_for_destination_dialog(app: GaitApp, pilot: Pilot[None]) -> None:
+    async with asyncio.timeout(8):
+        while not isinstance(app.screen, ConfirmDialog):
+            await pilot.pause(0.05)
+    assert app.screen.heading == "Destination moved" and app.screen.action_text == "Replay"
+
+
+async def test_destination_move_dialog_can_cancel_retry_and_replay(stable_ui: DemoRepo) -> None:
+    conflict = await prepare_destination_move(stable_ui)
+    app = GaitApp(stable_ui.main, resume_prompt=True)
+    async with app.run_test(size=(100, 30)) as pilot:
+        await pilot.pause()
+        assert isinstance(app.screen, ResumeDialog)
+        await pilot.press("down", "enter")
+        await wait_for_destination_dialog(app, pilot)
+        await pilot.press("enter")
+        assert isinstance(app.screen, Progress)
+        previous = app.screen
+        banner = previous.query_one(ReasonBanner)
+        assert banner.display and "c) retry" in str(banner.content)
+        assert previous.operation.phase == "finishing"
+        assert await app.view.repo.resolve("feature/polls") == stable_ui.branch_tip
+
+        await pilot.press("c")
+        await wait_for_destination_dialog(app, pilot)
+        await pilot.press("left", "enter")
+        final = await wait_for_phase(app, pilot, "completed")
+        async with asyncio.timeout(8):
+            while not isinstance(app.screen, OperationResult):
+                await pilot.pause(0.05)
+        assert previous not in app.screen_stack
+        assert final.commits != conflict.commits and final.destination_moved
+        assert await app.view.repo.resolve("deploy4") == final.result_head
+        assert (stable_ui.main / "bot/polls.py").read_text() == "RESOLVED = True\n"
+
+
+def test_destination_move_dialog_snapshot(stable_ui: DemoRepo, snap_compare: SnapCompare) -> None:
+    app = GaitApp(stable_ui.main)
+
+    async def drive(pilot: Pilot[None]) -> None:
+        await pilot.pause()
+        state = await prepare_destination_move(stable_ui)
+        app.operation = state
+        await app.show_resume_prompt(state)
+        await pilot.press("down", "enter")
+        await wait_for_destination_dialog(app, pilot)
+
+    assert snap_compare(app, terminal_size=(100, 30), run_before=drive)
+
+
+def test_result_reports_destination_that_already_contains_replay(tmp_path: Path) -> None:
+    state = OperationState(
+        worktree=tmp_path, kind="rebase", branch="feature/polls", destination="deploy4",
+        phase="completed", result_head="abc123456789",
+    )
+    summary = OperationResult(state, "").summary().plain
+    assert "deploy4 already contains abc1234" in summary
+    assert "fast-forwarded" not in summary
 
 
 @pytest.mark.parametrize(

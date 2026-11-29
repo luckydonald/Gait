@@ -12,11 +12,12 @@ from textual.widgets import Static
 from textual.worker import Worker
 
 from gait.core.git.repo import Commit
-from gait.core.replay_worktrees import DirtyCheckout
+from gait.core.replay_worktrees import DestinationMoved, DirtyCheckout
 from gait.core.sequencer import RunControl, Sequencer
 from gait.core.shorten import shorten_branch
 from gait.core.state import OperationState
 from gait.core.transfer import advance_transfer
+from gait.ui.dialogs.confirm import ConfirmDialog
 from gait.ui.screens.base import GaitScreen
 from gait.ui.theme import DANGER, OPERATION, PASEO, SHA
 from gait.ui.widgets.chrome import BindingLabels, TitleBar
@@ -50,6 +51,8 @@ class Progress(BindingLabels, GaitScreen):
         self.open_conflicts: tuple[Path, ...] = ()
         self.failure = ""
         self.blocked_checkout: DirtyCheckout | None = None
+        self.destination_moved: DestinationMoved | None = None
+        self.showed_destination_move = False
         self.showed_checkout = False
         self.routed_conflict = False
 
@@ -98,6 +101,8 @@ class Progress(BindingLabels, GaitScreen):
 
     def launch(self, *, resume: bool = False, autostash: Path | None = None) -> None:
         self.blocked_checkout = None
+        self.destination_moved = None
+        self.showed_destination_move = False
         self.showed_checkout = False
         self.clear_reason()
         self.run_worker_task = self.run_worker(self.perform(resume, autostash), group="operation", exclusive=True)
@@ -114,6 +119,8 @@ class Progress(BindingLabels, GaitScreen):
                 await self.read_conflicts()
         except DirtyCheckout as error:
             self.blocked_checkout = error
+        except DestinationMoved as error:
+            self.destination_moved = error
         except (OSError, RuntimeError, ValueError) as error:
             self.failure = str(error)
         self.route_settled()
@@ -122,7 +129,19 @@ class Progress(BindingLabels, GaitScreen):
         if self.stopped_for_abort or self.gait.screen is not self:
             return
         state = self.operation
-        if self.blocked_checkout:
+        if self.destination_moved:
+            self.reason(f"{self.destination_moved}\n c) retry")
+            if not self.showed_destination_move:
+                self.showed_destination_move = True
+                self.gait.push_screen(
+                    ConfirmDialog(
+                        "Destination moved",
+                        f"{self.destination_moved}\nReplay the resolved commits onto the new tip?",
+                        "Replay",
+                    ),
+                    self.confirm_restack,
+                )
+        elif self.blocked_checkout:
             self.reason(f"{self.blocked_checkout}\n d) checkout changes  c) retry")
             if not self.showed_checkout:
                 self.action_checkout_changes()
@@ -140,6 +159,17 @@ class Progress(BindingLabels, GaitScreen):
 
     async def route_conflict(self) -> None:
         self.routed_conflict = await self.gait.open_conflict(self.operation, replace=True, expected=self)
+
+    async def confirm_restack(self, accepted: bool | None) -> None:
+        if not accepted:
+            return
+        try:
+            state = await Sequencer(self.gait.view.repo).restack()
+        except (OSError, RuntimeError, ValueError) as error:
+            self.reason(f"{error}\n c) retry")
+            return
+        self.gait.operation = state
+        await self.gait.show_progress(state, replace=True)
 
     def record(self, state: OperationState) -> None:
         self.operation = state
@@ -252,7 +282,7 @@ class Progress(BindingLabels, GaitScreen):
             )
 
     async def action_advance_conflict(self, autostash: Path | None = None) -> None:
-        if not self.running and (self.operation.phase == "conflict" or self.blocked_checkout):
+        if not self.running and (self.operation.phase == "conflict" or self.blocked_checkout or self.destination_moved):
             self.launch(resume=True, autostash=autostash)
 
     def action_abort_run(self) -> None:
