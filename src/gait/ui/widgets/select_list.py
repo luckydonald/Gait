@@ -41,6 +41,8 @@ class SelectList(VerticalScroll, can_focus=False):
         if self.selected is None:
             self.saved.selection = next((row.key for row in rows if row.selectable), None)
         self.redraw()
+        if self.is_mounted:
+            self.call_after_refresh(self.reveal_selection)
 
     def redraw(self) -> None:
         if not self.is_mounted:
@@ -61,10 +63,29 @@ class SelectList(VerticalScroll, can_focus=False):
 
     def on_mount(self) -> None:
         self.redraw()
-        self.call_after_refresh(self.scroll_to, y=self.saved.scroll, animate=False, immediate=True)
+        self.call_after_refresh(self.restore_scroll)
+
+    def restore_scroll(self) -> None:
+        self.scroll_to(y=self.saved.scroll, animate=False, immediate=True)
+        self.reveal_selection()
 
     def on_resize(self, event: events.Resize) -> None:
         self.redraw()
+        self.call_after_refresh(self.reveal_selection)
+
+    def reveal_selection(self) -> None:
+        if self.selected is None:
+            return
+        viewport = self.scrollable_content_region.height
+        if viewport <= 0:
+            return
+        index = self.selected_index
+        top = self.scroll_offset.y
+        if index < top:
+            self.scroll_to(y=index, animate=False, immediate=True)
+        elif index >= top + viewport:
+            self.scroll_to(y=index - viewport + 1, animate=False, immediate=True)
+        self.record_scroll()
 
     def record_scroll(self) -> None:
         self.saved.scroll = int(self.scroll_y)
@@ -80,12 +101,7 @@ class SelectList(VerticalScroll, can_focus=False):
             index = min(choices, key=lambda position: abs(position - index))
         self.saved.selection = self.rows[index].key
         self.redraw()
-        viewport = max(1, self.scrollable_content_region.height)
-        if index < self.scroll_y:
-            self.scroll_to(y=index, animate=False, immediate=True)
-        if index >= self.scroll_y + viewport:
-            self.scroll_to(y=index - viewport + 1, animate=False, immediate=True)
-        self.record_scroll()
+        self.reveal_selection()
 
     def move(self, offset: int) -> None:
         positions = [index for index, row in enumerate(self.rows) if row.selectable]

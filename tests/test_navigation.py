@@ -242,3 +242,48 @@ def install_mock_paseo(demo: DemoRepo, monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr("gait.core.paseo.which", find)
     monkeypatch.setattr(Paseo, "overview", overview)
+
+
+async def test_dashboard_keeps_branch_selection_in_view(stable_ui: DemoRepo) -> None:
+    for index in range(16):
+        git(stable_ui.main, stable_ui.env, "branch", f"scroll/{index:02}")
+    def assert_selection_visible(listing: SelectList) -> None:
+        top = listing.scroll_offset.y
+        height = listing.scrollable_content_region.height
+        assert top <= listing.selected_index < top + height
+
+    app = GaitApp(stable_ui.main)
+    async with app.run_test(size=(100, 12)) as pilot:
+        dashboard = current_screen(app)
+        assert isinstance(dashboard, Dashboard)
+        listing = dashboard.listing
+
+        for _ in range(13):
+            await pilot.press("down")
+            assert_selection_visible(listing)
+        assert listing.scroll_offset.y > 0
+        await pilot.press("end")
+        assert_selection_visible(listing)
+        await pilot.resize_terminal(100, 8)
+        await pilot.pause()
+        assert_selection_visible(listing)
+        await pilot.press("pageup")
+        assert_selection_visible(listing)
+        await pilot.press("home")
+        assert_selection_visible(listing)
+        assert listing.scroll_offset.y == 0
+
+    repo = await Repository.open(stable_ui.main)
+    store = StateStore(repo)
+    ui_state = store.load_ui()
+    ui_state.screen("S01").selection = "refs/heads/scroll/15"
+    ui_state.screen("S01").scroll = 0
+    store.save_ui(ui_state)
+    restarted = GaitApp(stable_ui.main)
+    async with restarted.run_test(size=(100, 12)) as pilot:
+        await pilot.pause()
+        dashboard = current_screen(restarted)
+        assert isinstance(dashboard, Dashboard)
+        listing = dashboard.listing
+        assert listing.selected and listing.selected.key == "refs/heads/scroll/15"
+        assert_selection_visible(listing)
