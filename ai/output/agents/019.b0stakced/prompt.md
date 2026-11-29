@@ -1,0 +1,1 @@
+Background command "Wait for the other Gait agent to finish" completed (exit code 0)
