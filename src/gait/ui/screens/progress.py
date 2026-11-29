@@ -19,7 +19,7 @@ from gait.core.state import OperationState
 from gait.core.transfer import advance_transfer
 from gait.ui.dialogs.confirm import ConfirmDialog
 from gait.ui.screens.base import GaitScreen
-from gait.ui.theme import DANGER, OPERATION, PASEO, SHA
+from gait.ui.theme import DANGER, OPERATION, PASEO, SHA, SPINNER
 from gait.ui.widgets.chrome import BindingLabels, TitleBar
 
 
@@ -203,7 +203,7 @@ class Progress(BindingLabels, GaitScreen):
         text = Text().append("  ✓  backup tag     ", style=PASEO)
         text.append(shorten_branch(state.backup, 16), style=SHA)
         if state.kind == "merge":
-            status = "✓" if state.index else "⟳"
+            status = "✓" if state.index else SPINNER
             text.append(f"\n  {status}  merge          {len(state.commits)} commits of {state.branch} into {state.destination}")
         else:
             for index, sha in enumerate(state.commits):
@@ -303,4 +303,4 @@ def checkpoint_icon(state: OperationState, index: int) -> str:
         return "✓"
     if index != state.index or state.phase == "paused":
         return " "
-    return "✗" if state.phase == "conflict" else "⟳"
+    return "✗" if state.phase == "conflict" else SPINNER

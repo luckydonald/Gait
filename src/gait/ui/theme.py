@@ -11,6 +11,7 @@ BRANCH = "#dd77dd"
 OPERATION = "#d7af00"
 SHA = "#d7af00"
 DANGER = "#ff5f5f"
+SPINNER = "⟳"
 
 
 def ahead_behind_text(counts: AheadBehind) -> Text:

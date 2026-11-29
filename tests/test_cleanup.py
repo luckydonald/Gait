@@ -1,13 +1,16 @@
 """S25 confirmations and cleanup on disposable worktrees."""
 
+import asyncio
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
+from rich.text import Text
 from textual.pilot import Pilot
+from textual.widgets import Static
 
-from gait.core.cleanup import prepare_cleanup
+from gait.core.cleanup import Cleanup, CleanupAction, prepare_cleanup
 from gait.core.continuation import continue_operation
 from gait.core.editing.excerpt import Scratch
 from gait.core.git.repo import Repository
@@ -18,6 +21,7 @@ from gait.core.state import StateStore, UiState
 from gait.ui.app import GaitApp
 from gait.ui.dialogs.confirm import ConfirmDialog
 from gait.ui.screens.cleanup import CleanupScreen
+from gait.ui.theme import OPERATION, SPINNER
 from tests.fixtures.demo_repo import DemoRepo
 from tests.test_conflict_core import start_conflict
 from tests.test_continue import resolve_files
@@ -99,6 +103,38 @@ async def test_dirty_cleanup_dialog_can_cancel(stable_ui: DemoRepo) -> None:
         assert not stable_ui.feature.exists()
         await pilot.press("y", "y")
         assert app.store and app.store.load_operation() is None
+
+
+async def test_cleanup_highlights_the_running_step(stable_ui: DemoRepo, monkeypatch: pytest.MonkeyPatch) -> None:
+    await complete(stable_ui)
+    started = asyncio.Event()
+    release = asyncio.Event()
+    perform = Cleanup.perform
+
+    async def slow_perform(self: Cleanup, action: CleanupAction, *, force: bool = False) -> bool:
+        started.set()
+        await release.wait()
+        return await perform(self, action, force=force)
+
+    monkeypatch.setattr(Cleanup, "perform", slow_perform)
+    app = GaitApp(stable_ui.main, cleanup_branch="feature/polls")
+    async with app.run_test(size=(100, 30)) as pilot:
+        await pilot.pause()
+        screen = current_screen(app)
+        assert isinstance(screen, CleanupScreen)
+        await pilot.press("y")
+        await asyncio.wait_for(started.wait(), timeout=2)
+        try:
+            content = screen.query_one("#cleanup-steps", Static).content
+            assert isinstance(content, Text)
+            assert f"{SPINNER} 2/4  Remove Git worktree" in content.plain
+            assert any(span.style == f"bold {OPERATION}" for span in content.spans)
+            await pilot.press("n", "escape", "y")
+            assert screen.index == 1
+        finally:
+            release.set()
+        await app.workers.wait_for_complete()
+        assert screen.completed[1] == "done"
 
 
 def test_cleanup_snapshot(stable_ui: DemoRepo, monkeypatch: pytest.MonkeyPatch, snap_compare: SnapCompare) -> None:

@@ -1403,3 +1403,10 @@ Source directory: /Users/user/.paseo/worktrees/3u8dsrzp/stiff-giraffe
 
 ❯ Probably easy to find via reference in prompt.md
 
+› $commit-with-lplp-style separatly:
+- branch cleanup should show in brogress. We have a spinner icon already in use somewhere, use that and colorize the line we are currently working on.￼ that way you get feedback once you start some operation ￼there.
+- add `a) auto all` to the cleanup page
+- remember the last _conflict mode_ selection
+- the continue exit text should also write a markdown file version to the .gait folder there, so you have to copy only one file path for the ai instead of the whole message.
+- make sure `README.md` and `CLAUDE.md` is up to date; document your learnings.
+
