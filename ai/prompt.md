@@ -504,3 +504,5 @@ The remaining design question is whether to train `git rerere` from prior base m
 
 › Summarize your learnings into @ai/memories/
 
+› Memories is fine, the existing path, not a new one.
+

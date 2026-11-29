@@ -1,1 +1,0 @@
-../memory/project_gait_tui.md
