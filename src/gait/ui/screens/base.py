@@ -77,8 +77,8 @@ class GaitScreen(Screen[None]):
 
 class ListScreen(GaitScreen):
     BINDINGS: ClassVar[list[BindingType]] = [
-        Binding("up", "move(-1)", "move", key_display="↑↓"),
-        Binding("down", "move(1)", "move", key_display="↑↓"),
+        Binding("up", "move(-1)", "navigate", key_display="↑↓"),
+        Binding("down", "move(1)", "navigate", key_display="↑↓"),
         Binding("pageup", "page(-1)", show=False),
         Binding("pagedown", "page(1)", show=False),
         Binding("home", "edge(0)", show=False),

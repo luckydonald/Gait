@@ -6,3 +6,4 @@
 - [File deletion policy](feedback_file_deletion.md) — `git rm` for tracked files; rename untracked ones to `*.YYYY-MM-DD.bak.ext`
 - [Scripts in Python+uv](feedback_scripts_python_uv.md) — new scripts and hooks: Python with a `uv run --script` shebang, not bash
 - [Gait TUI maintenance](project_gait_tui.md) — replay checkpoints, conflict and editor handoffs, and verification with disposable Git repos, Textual snapshots, and Nano
+- [Waiting for Paseo Codex agents](reference_paseo_codex_waiting.md) — "finished" notices can be stale or early; `sleep 40 && paseo wait` after sending a prompt

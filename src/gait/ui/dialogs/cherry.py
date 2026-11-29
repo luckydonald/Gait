@@ -36,8 +36,8 @@ class CherryRequest:
 
 class CherryDialog(BindingLabels, ModalScreen[CherryRequest | None]):
     BINDINGS: ClassVar[list[BindingType]] = [
-        Binding("up", "move(-1)", "move", key_display="↑↓"),
-        Binding("down", "move(1)", "move", key_display="↑↓"),
+        Binding("up", "move(-1)", "navigate", key_display="↑↓"),
+        Binding("down", "move(1)", "navigate", key_display="↑↓"),
         Binding("enter", "choose", "start cherry-pick", key_display="⏎"),
         Binding("e", "change", "change"),
         Binding("shift+up", "reorder(-1)", "reorder", key_display="⇧↑↓"),

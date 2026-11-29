@@ -2,7 +2,10 @@
 name: gait-tui-maintenance
 description: "How to maintain Gait's Git replay, editor handoff, and Textual verification flows."
 metadata:
+  node_type: memory
   type: project
+  originSessionId: e7032fd3-3877-42fe-9c7d-1617373fff39
+  modified: 2026-11-29T20:47:42.001Z
 ---
 
 # Gait TUI maintenance
@@ -22,5 +25,7 @@ Use the [functional screen notes](../plans/002_gait-tui-screen-mocks.md) for beh
 
 - Run `uv run pytest` and `uv run pyright`. On this Mac, `/opt/homebrew/bin/uv` worked with Python 3.14 when the older `uv` on the shell path did not. `UV_CACHE_DIR=/private/tmp/gait-uv-cache` kept the cache writable in the sandbox.
 - Build real Git histories with `tests/fixtures/demo_repo.py` and use disposable local remotes for fetch and pull. Run the live Paseo fixture with daemon access when available. Avoid overlapping live Paseo runs because the fixture archives leftover workspaces with the shared `gait-test-` prefix.
+- `pilot.press` can return before Git work started by the key has finished, so on a loaded machine tests must wait for the resulting state. A nearly full disk also fails single snapshot tests with an `OSError`.
+- Gait is installed in editable mode here, so the user's running `gait` uses the working tree and writes the real `~/.local/state/gait/repositories.json`.
 - Use the Textual pilot for keyboard flows and compare the 100×30 SVG captures with the HTML mocks. Refresh intentional snapshot changes before starting the full verification run, since an already-running suite can compare old code with new baselines. For a coverage audit, map the unparameterized captures to S00, S04, and S25, and account for the extra S07 and no-Paseo captures.
 - Use a real PTY and `EDITOR=nano` to verify a terminal editor handoff. The S13 snapshots capture Gait's file preview while the editor itself draws on the suspended terminal. Build the demo, start a rebase, edit one conflicted hunk in Nano, and hand off with `C`. An unresolved `gait continue` exits 1 and reports the file. After resolving it, run `gait continue` again and verify exit 0 and matching `deploy4` and `feature/polls` tips.
