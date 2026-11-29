@@ -517,3 +517,11 @@ The remaining design question is whether to train `git rerere` from prior base m
   5. (Am I missing some?)
 - On that same main screen, if the left (branch) list selection moves down, keep it within the visible area. A selection I can’t see, as it does not scroll, is not helpful. (Might be general list handling to fix globally)
 
+› Separate [/commit-with-lplp-style](./skills/commit-with-lplp-style/SKILL.md) commits each:
+- When remote is selected, offer `m) merge` and `f) fast-forward`
+- `! The fast-forward destination has uncommitted
+changes at …`: have a viewer for those issues. I guess typical file tree viewer, and per file I can think at least of these operations:
+  2. `git restore <file>`.
+  1. Un-adding/-tracking it from git would be two.
+  3. Staging (and in the end committing all staged)
+

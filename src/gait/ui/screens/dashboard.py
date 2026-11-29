@@ -17,6 +17,7 @@ from gait.core.shorten import cell_width, shorten_branch, take_cells
 from gait.ui.screens.base import ListScreen
 from gait.ui.screens.repository_view import CheckoutRow
 from gait.ui.theme import BRANCH, DANGER, MAIN, SHA
+from gait.ui.widgets.chrome import BindingLabels
 from gait.ui.widgets.select_list import Row, SelectList
 
 
@@ -49,7 +50,7 @@ def commit_label(commit: Commit, *, full: bool = False) -> Text:
     return line
 
 
-class Dashboard(ListScreen):
+class Dashboard(BindingLabels, ListScreen):
     screen_id = "S01"
     BINDINGS: ClassVar[list[BindingType]] = [
         Binding("r", "command('rebase')", "rebase+ff into main"),
@@ -57,7 +58,8 @@ class Dashboard(ListScreen):
         Binding("b", "command('base')", "base/base"),
         Binding("l", "command('log')", "commits"),
         Binding("w", "worktrees", "worktrees & workspaces"),
-        Binding("f", "command('fetch')", "fetch --all"),
+        Binding("f", "fast_forward_or_fetch", "fetch --all"),
+        Binding("F", "command('fetch')", "fetch --all", key_display="F"),
         Binding("p", "command('pull')", "pull"),
         Binding("left", "pane('left')", "switch pane", key_display="←→/tab"),
         Binding("right", "pane('right')", "switch pane", key_display="←→/tab"),
@@ -112,6 +114,27 @@ class Dashboard(ListScreen):
         selected = self.query_one("#dashboard-branches", SelectList).selected
         return next((row for row in self.checkout_rows() if selected and row.key == selected.key), None)
 
+    @property
+    def remote_selected(self) -> bool:
+        row = self.selected_checkout
+        return bool(row and row.branch and row.branch.remote)
+
+    def binding_label(self, action: str, default: str) -> str:
+        if action == "command('fetch')":
+            return default if self.remote_selected else ""
+        if self.remote_selected:
+            return {
+                "command('rebase')": "",
+                "command('merge')": "merge",
+                "fast_forward_or_fetch": "fast-forward",
+            }.get(action, default)
+        return default
+
+    def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
+        if action == "command" and parameters == ("rebase",):
+            return not self.remote_selected
+        return True
+
     def checkout_rows(self) -> tuple[CheckoutRow, ...]:
         view = self.gait.view
         incoming = view.incoming_main
@@ -130,6 +153,7 @@ class Dashboard(ListScreen):
         ]
         self.query_one("#dashboard-branches", SelectList).set_rows(rows)
         await self.refresh_commits()
+        self.refresh_bindings()
 
     async def refresh_commits(self) -> None:
         view = self.gait.view
@@ -198,6 +222,9 @@ class Dashboard(ListScreen):
         from gait.ui.screens.worktrees import Worktrees
 
         self.gait.push_screen(Worktrees())
+
+    async def action_fast_forward_or_fetch(self) -> None:
+        await self.action_command("fast-forward" if self.remote_selected else "fetch")
 
     async def action_command(self, name: str) -> None:
         await self.gait.dashboard_action(name, self.selected_checkout, screen=self)

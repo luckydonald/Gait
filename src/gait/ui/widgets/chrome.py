@@ -128,6 +128,8 @@ class KeyFooter(Static):
                 display = item.node.binding_display(binding.action, display)
                 description = item.node.binding_label(binding.action, description)
                 tone = item.node.binding_tone(binding.action)
+            if not description:
+                continue
             pair = display, description
             if pair not in seen:
                 seen.add(pair)

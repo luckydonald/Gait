@@ -241,6 +241,8 @@ class GaitApp(App[None]):
                 await self.choose_cherry(screen, branch, tuple(commits), cross_repo=False)
         elif name == "rebase" or name == "merge":
             await self.show_setup(name, row, screen)
+        elif name == "fast-forward" and row and row.branch and row.branch.remote:
+            await self.show_remote_fast_forward(screen, row.branch)
         elif name == "base":
             await self.show_base(screen)
         elif name == "fetch":
@@ -269,12 +271,53 @@ class GaitApp(App[None]):
         else:
             screen.reason("This action is unavailable.")
 
+    @property
+    def main_branch(self) -> Branch | None:
+        ref = f"refs/heads/{self.view.main_branch}"
+        return next((row.branch for row in self.view.rows if row.branch and row.branch.ref == ref), None)
+
+    async def show_remote_fast_forward(self, screen: GaitScreen, remote: Branch) -> None:
+        if self.active_operation or self.view.adopted:
+            screen.reason("Finish or abort the current operation first.")
+            return
+        if (main := self.main_branch) is None:
+            screen.reason("The main branch must have a commit before you start.")
+            return
+        try:
+            preview = await compare_upstream(self.view.repo, main, remote)
+        except (OSError, RuntimeError, ValueError) as error:
+            screen.reason(str(error))
+            return
+        if not preview.incoming:
+            screen.reason(f"{main.name} already contains {remote.name}.")
+        elif preview.divergence:
+            screen.reason(preview.divergence)
+        else:
+            self.push_screen(
+                ConfirmDialog(
+                    "Fast-forward the main branch?",
+                    f"Advance {main.name} from {main.sha[:8]} to {remote.name} at {remote.sha[:8]}.",
+                    "Fast-forward",
+                ),
+                lambda accepted: self.remote_fast_forward_confirmed(screen, preview, accepted),
+            )
+
+    async def remote_fast_forward_confirmed(self, screen: GaitScreen, preview: PullPreview, accepted: bool | None) -> None:
+        if not accepted:
+            return
+        repo = self.view.repo
+        try:
+            message = await fast_forward_pull(repo, preview)
+            await self.refresh_repo(repo)
+            self.show_operation_result(None, message)
+        except (OSError, RuntimeError, ValueError) as error:
+            screen.reason(str(error))
+
     async def show_main_upstream(self, screen: GaitScreen, row: CheckoutRow) -> None:
         if self.active_operation or self.view.adopted:
             screen.reason("Finish or abort the current operation first.")
             return
-        main_ref = f"refs/heads/{self.view.main_branch}"
-        main = next((item.branch for item in self.view.rows if item.branch and item.branch.ref == main_ref), None)
+        main = self.main_branch
         if main is None or row.branch is None:
             return
         try:

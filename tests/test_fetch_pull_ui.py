@@ -4,13 +4,15 @@ import pytest
 from textual.pilot import Pilot
 
 from gait.ui.app import GaitApp
+from gait.ui.dialogs.confirm import ConfirmDialog
 from gait.ui.screens.conflict import ConflictOverview
 from gait.ui.screens.dashboard import Dashboard
 from gait.ui.screens.fetch import FetchChanges, FetchOutput, FetchScreen
 from gait.ui.screens.history import CommitFiles, CommitList, CommitReview
 from gait.ui.screens.pull import PullScreen
 from gait.ui.screens.result import OperationResult
-from gait.ui.widgets.chrome import ReasonBanner
+from gait.ui.screens.setup import OperationSetup
+from gait.ui.widgets.chrome import KeyFooter, ReasonBanner
 from tests.fixtures.demo_repo import DemoRepo, git
 from tests.test_conflict_ui import wait_for_overview
 from tests.test_fetch_pull import local_upstream
@@ -121,3 +123,32 @@ async def test_dashboard_prioritizes_main_upstream_and_opens_reconciliation(stab
         assert git(fixture.remote, stable_ui.env, "rev-parse", "deploy4") == screen.preview.local.sha
         await pilot.press("escape")
         assert app.view.incoming_main is None
+
+
+@pytest.mark.parametrize("diverged", [False, True])
+async def test_remote_dashboard_shortcuts_target_the_selected_remote(stable_ui: DemoRepo, diverged: bool) -> None:
+    fixture = local_upstream(stable_ui, diverged=diverged, failed_remote=True)
+    app = GaitApp(stable_ui.feature)
+    async with app.run_test(size=(100, 30)) as pilot:
+        await open_fetch(app, pilot)
+        await pilot.press("escape", "home")
+        dashboard = current_screen(app)
+        assert isinstance(dashboard, Dashboard)
+        footer = dashboard.query_one(KeyFooter).render().plain
+        assert "m) merge" in footer and "f) fast-forward" in footer and "F) fetch --all" in footer
+
+        await pilot.press("m")
+        setup = current_screen(app)
+        assert isinstance(setup, OperationSetup)
+        assert setup.kind == "merge" and setup.source.name == "origin/deploy4" and setup.destination.name == "deploy4"
+        await pilot.press("escape", "f")
+        if diverged:
+            assert current_screen(app) is dashboard
+            assert "diverged" in str(dashboard.query_one(ReasonBanner).content)
+            assert git(fixture.demo.main, fixture.demo.env, "rev-parse", "HEAD") == fixture.demo.main_tip
+        else:
+            assert isinstance(current_screen(app), ConfirmDialog)
+            await pilot.press("left", "enter")
+            assert isinstance(current_screen(app), OperationResult)
+            assert git(fixture.demo.main, fixture.demo.env, "rev-parse", "HEAD") == fixture.incoming
+            assert git(fixture.demo.feature, fixture.demo.env, "rev-parse", "HEAD") == fixture.demo.branch_tip
