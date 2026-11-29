@@ -423,3 +423,6 @@ Server: srv_7-lEIHx6hO-F
 ❯ Conversation compacted <kbd>manual</kbd>:
 > - [Result (`16578` chars, `16.3 KB`)](output/compact/001.428930ac-65d9-4d1a-bd79-0d71cb467fab/result.md)
 
+❯ Plan the TUI application.
+Read [@`ai/prompt.md`](./prompt.md) and all files mentioned there; all the `ai/plans/*.md`, and use the HTML file for comparison.
+
