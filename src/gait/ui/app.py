@@ -26,7 +26,7 @@ from gait.core.fetch import FetchReport
 from gait.core.git.details import CommitDetails, commit_patch
 from gait.core.git.repo import Branch, Commit, Repository
 from gait.core.git.runner import CommandError
-from gait.core.replay_worktrees import operation_checkout
+from gait.core.replay_worktrees import DirtyCheckout, operation_checkout
 from gait.core.operation import OperationError, OperationPlan
 from gait.core.pull import (
     PullPreview, PullStrategy, compare_upstream, fast_forward_pull, overwrite_upstream, prepare_pull, pull_operation,
@@ -50,6 +50,7 @@ from gait.ui.dialogs.whole_file import WholeFilePicker
 from gait.ui.screens.base import HELP, QUIT, GaitScreen
 from gait.ui.screens.browser import FileBrowser
 from gait.ui.screens.conflict import ConflictOverview
+from gait.ui.screens.checkout_changes import CheckoutChanges
 from gait.ui.screens.cleanup import CleanupScreen
 from gait.ui.screens.dashboard import Dashboard
 from gait.ui.screens.fetch import FetchScreen
@@ -302,6 +303,10 @@ class GaitApp(App[None]):
                 lambda accepted: self.remote_fast_forward_confirmed(screen, preview, accepted),
             )
 
+    def show_checkout_changes(self, screen: GaitScreen, error: DirtyCheckout) -> None:
+        if self.screen is screen:
+            self.push_screen(CheckoutChanges(error.repo, error.description))
+
     async def remote_fast_forward_confirmed(self, screen: GaitScreen, preview: PullPreview, accepted: bool | None) -> None:
         if not accepted:
             return
@@ -310,6 +315,8 @@ class GaitApp(App[None]):
             message = await fast_forward_pull(repo, preview)
             await self.refresh_repo(repo)
             self.show_operation_result(None, message)
+        except DirtyCheckout as error:
+            self.show_checkout_changes(screen, error)
         except (OSError, RuntimeError, ValueError) as error:
             screen.reason(str(error))
 
@@ -337,6 +344,9 @@ class GaitApp(App[None]):
         try:
             preview = await prepare_pull(self.view.repo, fetch=True, reports=reports)
             await self.refresh_repo(self.view.repo)
+        except DirtyCheckout as error:
+            self.show_checkout_changes(screen, error)
+            return
         except (OSError, RuntimeError, ValueError) as error:
             screen.reason(str(error))
         else:
@@ -366,6 +376,8 @@ class GaitApp(App[None]):
             else:
                 plan = await pull_operation(repo, preview, strategy)
                 await self.start_operation(screen, plan, {})
+        except DirtyCheckout as error:
+            self.show_checkout_changes(screen, error)
         except (OSError, RuntimeError, ValueError) as error:
             screen.reason(str(error))
 
@@ -507,6 +519,9 @@ class GaitApp(App[None]):
     ) -> None:
         try:
             state = await Sequencer(self.view.repo).start(plan, edits)
+        except DirtyCheckout as error:
+            self.show_checkout_changes(screen, error)
+            return
         except (RuntimeError, OSError, CalledProcessError) as error:
             screen.reason(str(error))
             return

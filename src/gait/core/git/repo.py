@@ -178,8 +178,11 @@ class Repository:
                 branches.append(Branch(ref, sha, upstream or None))
         return branches
 
-    async def status(self) -> Status:
-        return parse_status(await self.git.text("--no-optional-locks", "status", "--porcelain=v2", "--branch", "-z"))
+    async def status(self, *, all_untracked: bool = False) -> Status:
+        untracked = ("--untracked-files=all",) if all_untracked else ()
+        return parse_status(
+            await self.git.text("--no-optional-locks", "status", "--porcelain=v2", "--branch", "-z", *untracked)
+        )
 
     async def resolve(self, ref: str) -> str:
         return (await self.git.text("rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}")).strip()

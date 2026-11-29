@@ -12,6 +12,7 @@ from textual.widgets import Static
 from textual.worker import Worker
 
 from gait.core.git.repo import Commit
+from gait.core.replay_worktrees import DirtyCheckout
 from gait.core.sequencer import RunControl, Sequencer
 from gait.core.shorten import shorten_branch
 from gait.core.state import OperationState
@@ -28,6 +29,7 @@ class Progress(BindingLabels, GaitScreen):
         Binding("C", "continue_mode", "pause + continue mode", key_display="C"),
         Binding("A", "abort_run", "abort…", key_display="A"),
         Binding("c", "advance_conflict", "continue", show=False),
+        Binding("d", "checkout_changes", "checkout changes", show=False),
         Binding("up", "scroll_lines(-3)", "scroll", key_display="↑↓/PgUp/PgDn"),
         Binding("down", "scroll_lines(3)", "scroll", key_display="↑↓/PgUp/PgDn"),
         Binding("pageup", "scroll_page(-1)", "scroll", key_display="↑↓/PgUp/PgDn"),
@@ -47,6 +49,8 @@ class Progress(BindingLabels, GaitScreen):
         self.leave_after_pause = False
         self.open_conflicts: tuple[Path, ...] = ()
         self.failure = ""
+        self.blocked_checkout: DirtyCheckout | None = None
+        self.showed_checkout = False
         self.routed_conflict = False
 
     @property
@@ -93,6 +97,9 @@ class Progress(BindingLabels, GaitScreen):
         return default
 
     def launch(self, *, resume: bool = False) -> None:
+        self.blocked_checkout = None
+        self.showed_checkout = False
+        self.clear_reason()
         self.run_worker_task = self.run_worker(self.perform(resume), group="operation", exclusive=True)
 
     async def perform(self, resume: bool) -> None:
@@ -105,6 +112,8 @@ class Progress(BindingLabels, GaitScreen):
             self.record(state)
             if state.phase == "conflict":
                 await self.read_conflicts()
+        except DirtyCheckout as error:
+            self.blocked_checkout = error
         except (OSError, RuntimeError, ValueError) as error:
             self.failure = str(error)
         self.route_settled()
@@ -113,7 +122,11 @@ class Progress(BindingLabels, GaitScreen):
         if self.stopped_for_abort or self.gait.screen is not self:
             return
         state = self.operation
-        if self.failure:
+        if self.blocked_checkout:
+            self.reason(f"{self.blocked_checkout}\n d) checkout changes  c) retry")
+            if not self.showed_checkout:
+                self.action_checkout_changes()
+        elif self.failure:
             self.gait.show_operation_result(state, self.failure, failed=True)
         elif state.phase == "completed":
             self.gait.show_operation_result(state, "")
@@ -226,8 +239,13 @@ class Progress(BindingLabels, GaitScreen):
         self.control.pause_after_commit = True
         self.update_progress()
 
+    def action_checkout_changes(self) -> None:
+        if self.blocked_checkout:
+            self.showed_checkout = True
+            self.gait.show_checkout_changes(self, self.blocked_checkout)
+
     def action_advance_conflict(self) -> None:
-        if self.operation.phase == "conflict" and not self.running:
+        if not self.running and (self.operation.phase == "conflict" or self.blocked_checkout):
             self.launch(resume=True)
 
     def action_abort_run(self) -> None:

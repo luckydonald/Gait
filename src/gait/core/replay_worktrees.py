@@ -8,13 +8,20 @@ from gait.core.operation import OperationError
 from gait.core.state import OperationState
 
 
+class DirtyCheckout(OperationError):
+    def __init__(self, repo: Repository, description: str) -> None:
+        super().__init__(f"{description} has uncommitted changes at {repo.root}.")
+        self.repo = repo
+        self.description = description
+
+
 async def checkout_for(repo: Repository, ref: str) -> Worktree | None:
     return next((tree for tree in await repo.worktrees() if tree.ref == ref), None)
 
 
 async def require_clean(repo: Repository, description: str) -> None:
     if (await repo.status()).dirty:
-        raise OperationError(f"{description} has uncommitted changes at {repo.root}.")
+        raise DirtyCheckout(repo, description)
     if await detect_operation(repo) is not None:
         raise OperationError(f"{description} already has a Git operation in progress.")
 
