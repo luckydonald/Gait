@@ -32,6 +32,17 @@ class CommitEdit(BaseModel):
     committer_date: str | None = None
 
 
+class DestinationAutostash(BaseModel):
+    path: Path
+    sha: str = ""
+    restoring: bool = False
+    warning: str = ""
+
+    @property
+    def notice(self) -> str:
+        return self.warning or "Restored the destination autostash."
+
+
 class OperationState(BaseModel):
     kind: OperationKind
     operation_id: str = ""
@@ -52,6 +63,7 @@ class OperationState(BaseModel):
     temporary: bool = False
     fast_forward_destination: bool = True
     destination_moved: bool = False
+    autostash: DestinationAutostash | None = None
     step_head: str = ""
     step_tree: str = ""
     result_head: str = ""

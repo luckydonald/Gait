@@ -313,12 +313,12 @@ class GaitApp(App[None]):
             )
 
     def show_checkout_changes(
-        self, screen: GaitScreen, error: DirtyCheckout, *, retry: Callable[[], Awaitable[None]] | None = None,
+        self, screen: GaitScreen, error: DirtyCheckout, *, autostash: Callable[[Path], Awaitable[None]] | None = None,
     ) -> None:
         if self.screen is screen:
             if error.description != FAST_FORWARD_DESTINATION:
-                retry = None
-            self.push_screen(CheckoutChanges(error.repo, error.description, retry=retry))
+                autostash = None
+            self.push_screen(CheckoutChanges(error.repo, error.description, autostash=autostash))
 
     async def remote_fast_forward_confirmed(self, screen: GaitScreen, preview: PullPreview, accepted: bool | None) -> None:
         if not accepted:
@@ -524,16 +524,16 @@ class GaitApp(App[None]):
         self.push_screen(BaseDirectionDialog(history), setup)
 
     async def start_operation(
-        self, screen: GaitScreen, plan: OperationPlan, edits: dict[str, CommitEdit],
+        self, screen: GaitScreen, plan: OperationPlan, edits: dict[str, CommitEdit], *, autostash: Path | None = None,
     ) -> None:
         try:
-            state = await Sequencer(self.view.repo).start(plan, edits)
+            state = await Sequencer(self.view.repo).start(plan, edits, autostash=autostash)
         except DirtyCheckout as error:
-            async def retry() -> None:
-                await self.start_operation(screen, plan, edits)
+            async def start_with_autostash(path: Path) -> None:
+                await self.start_operation(screen, plan, edits, autostash=path)
 
             self.show_checkout_changes(
-                screen, error, retry=retry if plan.kind == "rebase" and plan.fast_forward_destination else None,
+                screen, error, autostash=start_with_autostash if plan.kind == "rebase" and plan.fast_forward_destination else None,
             )
             return
         except (RuntimeError, OSError, CalledProcessError) as error:

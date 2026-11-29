@@ -75,6 +75,8 @@ def continuation_report(result: ContinueResult) -> Text:
     else:
         if after.destination_moved and not before.destination_moved:
             text.append(f"gait: fast-forwarded {after.destination} {after.destination_head[:7]} → {after.result_head[:7]}.\n", style="blue")
+        if stash := after.autostash:
+            text.append(f"gait: {stash.notice}\n", style="yellow" if stash.warning else "green")
         text.append(
             f"gait: done. Run `gait cleanup {after.branch}` or `gait` for the interactive cleanup.",
             style="green",

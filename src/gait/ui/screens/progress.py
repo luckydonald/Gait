@@ -96,19 +96,19 @@ class Progress(BindingLabels, GaitScreen):
             return "continue mode"
         return default
 
-    def launch(self, *, resume: bool = False) -> None:
+    def launch(self, *, resume: bool = False, autostash: Path | None = None) -> None:
         self.blocked_checkout = None
         self.showed_checkout = False
         self.clear_reason()
-        self.run_worker_task = self.run_worker(self.perform(resume), group="operation", exclusive=True)
+        self.run_worker_task = self.run_worker(self.perform(resume, autostash), group="operation", exclusive=True)
 
-    async def perform(self, resume: bool) -> None:
+    async def perform(self, resume: bool, autostash: Path | None) -> None:
         try:
             repo = self.gait.view.repo
             if self.operation.kind == "patch":
                 state = await advance_transfer(repo, self.control)
             else:
-                state = await Sequencer(repo).advance(self.control, resume=resume)
+                state = await Sequencer(repo).advance(self.control, resume=resume, autostash=autostash)
             self.record(state)
             if state.phase == "conflict":
                 await self.read_conflicts()
@@ -242,13 +242,18 @@ class Progress(BindingLabels, GaitScreen):
     def action_checkout_changes(self) -> None:
         if self.blocked_checkout:
             self.showed_checkout = True
-            rebase_ff = self.operation.kind == "rebase" and self.operation.fast_forward_destination
-            retry = self.action_advance_conflict if rebase_ff else None
-            self.gait.show_checkout_changes(self, self.blocked_checkout, retry=retry)
+            state = self.operation
+            can_autostash = (
+                state.kind == "rebase" and state.fast_forward_destination
+                and state.phase == "finishing" and state.autostash is None
+            )
+            self.gait.show_checkout_changes(
+                self, self.blocked_checkout, autostash=self.action_advance_conflict if can_autostash else None,
+            )
 
-    async def action_advance_conflict(self) -> None:
+    async def action_advance_conflict(self, autostash: Path | None = None) -> None:
         if not self.running and (self.operation.phase == "conflict" or self.blocked_checkout):
-            self.launch(resume=True)
+            self.launch(resume=True, autostash=autostash)
 
     def action_abort_run(self) -> None:
         self.gait.confirm_abort(self.finish_abort)

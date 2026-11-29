@@ -2,7 +2,6 @@
 
 from collections import defaultdict
 from collections.abc import Awaitable, Callable
-from contextlib import suppress
 from pathlib import Path
 from typing import ClassVar, Literal
 
@@ -19,7 +18,6 @@ from gait.core.git.repo import Repository, StatusEntry
 from gait.core.git.runner import CommandError
 from gait.core.operation import OperationError
 from gait.core.shorten import shortest_path
-from gait.core.state import StateStore
 from gait.ui.dialogs.confirm import ConfirmDialog
 from gait.ui.screens.base import BACK, GaitScreen, ListScreen
 from gait.ui.screens.browser import TreeEntry, build_tree_rows
@@ -39,18 +37,18 @@ class CheckoutChanges(BindingLabels, ListScreen):
         Binding("u", "file_action('unstage')", "unstage"),
         Binding("U", "file_action('untrack')", "stop tracking…", key_display="U"),
         Binding("s", "file_action('stage')", "stage"),
-        Binding("S", "stash", "stash & retry", key_display="S"),
+        Binding("a", "autostash", "autostash"),
         Binding("c", "commit", "commit staged…"),
         Binding("escape", "leave", "back", key_display="esc"),
     ]
 
     def __init__(
-        self, repo: Repository, description: str, *, retry: Callable[[], Awaitable[None]] | None = None,
+        self, repo: Repository, description: str, *, autostash: Callable[[Path], Awaitable[None]] | None = None,
     ) -> None:
         super().__init__()
         self.repo = repo
         self.description = description
-        self.retry = retry
+        self.autostash = autostash
         self.directory = Path()
         self.head: str | None = None
         self.branch: str | None = None
@@ -125,8 +123,8 @@ class CheckoutChanges(BindingLabels, ListScreen):
             return parameters[0] in self.file_actions()
         if action == "commit":
             return bool(self.staged)
-        if action == "stash":
-            return self.retry is not None and bool(self.entries)
+        if action == "autostash":
+            return self.autostash is not None and bool(self.entries)
         if action == "parent":
             return self.directory != Path()
         return True
@@ -255,24 +253,16 @@ class CheckoutChanges(BindingLabels, ListScreen):
 
         self.gait.push_screen(StagedCommitDialog(self.staged), commit)
 
-    async def action_stash(self) -> None:
-        if self.retry is None or not self.entries:
+    async def action_autostash(self) -> None:
+        if self.autostash is None or not self.entries:
             return
         try:
-            with StateStore(self.repo).operation_lock():
-                await self.verify_checkout()
-                result = await self.repo.git.run("stash", "push", "--include-untracked", "-m", "gait: rebase+ff destination")
-                if result.text.startswith("Saved working directory"):
-                    self.notify("Destination changes saved in Git stash. Use git stash apply --index to restore them.")
-                if (await self.repo.status(all_untracked=True)).dirty:
-                    raise OperationError("The destination is still dirty. Review the remaining changes before retrying.")
+            await self.verify_checkout()
         except (OSError, RuntimeError) as error:
-            with suppress(OSError, RuntimeError):
-                await self.refresh_files()
             self.reason(str(error))
             return
         super().action_back()
-        await self.retry()
+        await self.autostash(self.repo.root)
 
     async def staged_snapshot(self) -> str:
         return await self.repo.git.text("diff", "--cached", "--raw", "--no-abbrev", "-z", "--")

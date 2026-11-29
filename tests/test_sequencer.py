@@ -91,6 +91,52 @@ async def test_abort_restores_linked_worktree_and_refs(isolated_demo: DemoRepo) 
     assert await repo.resolve(state.backup) == demo.branch_tip
 
 
+async def test_abort_restores_destination_autostash(isolated_demo: DemoRepo) -> None:
+    repo = await Repository.open(isolated_demo.main)
+    tracked = repo.root / "bot/start.py"
+    tracked.write_text("STAGED = True\n", encoding="utf-8")
+    await repo.git.run("add", "--", "bot/start.py")
+    tracked.write_text("UNSTAGED = True\n", encoding="utf-8")
+    seq = Sequencer(repo)
+    await seq.start(await plan_for(repo, "rebase"), autostash=repo.root)
+    state = await seq.advance()
+
+    assert state.phase == "conflict"
+    assert state.autostash and state.autostash.sha
+    assert not (await repo.status()).dirty
+    (repo.root / "newer.txt").write_text("Save separately\n", encoding="utf-8")
+    await repo.git.run("stash", "push", "--include-untracked", "-m", "Newer stash")
+    newer_stash = await repo.resolve("refs/stash")
+    result = await Sequencer(repo).abort()
+
+    assert result.autostash and not result.autostash.warning
+    assert await repo.resolve("deploy4") == isolated_demo.main_tip
+    assert await repo.git.text("show", ":bot/start.py") == "STAGED = True\n"
+    assert tracked.read_text(encoding="utf-8") == "UNSTAGED = True\n"
+    assert (await repo.git.text("stash", "list", "--format=%H")).splitlines() == [newer_stash]
+
+
+async def test_conflicting_autostash_is_kept_after_fast_forward(isolated_demo: DemoRepo) -> None:
+    repo = await Repository.open(isolated_demo.main)
+    await repo.git.run("switch", "-c", "feature/startup", "deploy4")
+    tracked = repo.root / "bot/start.py"
+    tracked.write_text("FROM_BRANCH = True\n", encoding="utf-8")
+    await repo.git.run("add", "--", "bot/start.py")
+    await repo.git.run("commit", "-m", "Change startup")
+    await repo.git.run("switch", "deploy4")
+    tracked.write_text("FROM_CHECKOUT = True\n", encoding="utf-8")
+    seq = Sequencer(repo)
+    await seq.start(await plan_for(repo, "rebase", "feature/startup"), autostash=repo.root)
+    final = await seq.advance()
+
+    assert final.phase == "completed" and final.destination_moved
+    assert await repo.resolve("deploy4") == await repo.resolve("feature/startup")
+    assert final.autostash and final.autostash.warning
+    assert await repo.resolve("refs/stash") == final.autostash.sha
+    assert await repo.git.text("show", "refs/stash:bot/start.py") == "FROM_CHECKOUT = True\n"
+    assert (await repo.status()).unmerged == (Path("bot/start.py"),)
+
+
 async def test_merge_commit_keeps_both_parents_and_preedited_message(isolated_demo: DemoRepo) -> None:
     demo = isolated_demo
     repo = await Repository.open(demo.main)

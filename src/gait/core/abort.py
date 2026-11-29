@@ -15,15 +15,17 @@ from gait.core.transfer import abort_transfer
 class AbortReport:
     kind: str
     restored: str
+    autostash_notice: str = ""
 
     @classmethod
     def from_state(cls, state: OperationState) -> AbortReport:
         branch = state.branch if state.kind == "rebase" else state.destination
-        return cls(state.kind, f"{branch} restored from {state.backup}")
+        return cls(state.kind, f"{branch} restored from {state.backup}", state.autostash.notice if state.autostash else "")
 
     @property
     def message(self) -> str:
-        return f"{self.kind} aborted. {self.restored}."
+        message = f"{self.kind} aborted. {self.restored}."
+        return f"{message}\n{self.autostash_notice}" if self.autostash_notice else message
 
 
 async def find_git_operation(repo: Repository) -> tuple[Path, GitOperation] | None:

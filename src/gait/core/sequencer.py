@@ -9,6 +9,7 @@ from gait.core.backup import create_backup_tag
 from gait.core.git.repo import Repository
 from gait.core.operation import OperationError, OperationPlan
 from gait.core.replay_apply import apply_step, commit_step
+from gait.core.replay_autostash import capture_autostash, restore_autostash
 from gait.core.replay_worktrees import (
     FAST_FORWARD_DESTINATION,
     attach_or_remove,
@@ -22,7 +23,7 @@ from gait.core.replay_worktrees import (
     restore_destination,
 )
 from gait.core.shorten import shortest_path
-from gait.core.state import CommitEdit, OperationState, StateStore
+from gait.core.state import CommitEdit, DestinationAutostash, OperationState, StateStore
 
 
 @dataclass(slots=True)
@@ -36,7 +37,9 @@ class Sequencer:
         self.repo = repo
         self.store = StateStore(repo)
 
-    async def start(self, plan: OperationPlan, edits: dict[str, CommitEdit] | None = None) -> OperationState:
+    async def start(
+        self, plan: OperationPlan, edits: dict[str, CommitEdit] | None = None, *, autostash: Path | None = None,
+    ) -> OperationState:
         with self.store.operation_lock():
             existing = self.store.load_operation()
             if existing is not None and existing.phase != "completed":
@@ -52,9 +55,14 @@ class Sequencer:
             if tree is not None:
                 checkout = await operation_checkout(self.repo, worktree)
                 await require_clean(checkout, "The replay checkout")
+            if autostash is not None and (plan.kind != "rebase" or not plan.fast_forward_destination):
+                raise OperationError("Destination autostash requires a rebase and fast-forward.")
             if plan.kind == "rebase" and plan.fast_forward_destination:
                 destination = await checkout_for(self.repo, plan.destination.ref)
-                if destination is not None:
+                if autostash is not None:
+                    if destination is None or destination.path != autostash:
+                        raise OperationError("The fast-forward destination checkout changed.")
+                elif destination is not None:
                     checkout = await operation_checkout(self.repo, destination.path)
                     await require_clean(checkout, FAST_FORWARD_DESTINATION)
             backup_sha = plan.source.sha if plan.kind == "rebase" else plan.destination.sha
@@ -65,6 +73,7 @@ class Sequencer:
                 destination_ref=plan.destination.ref, source_head=plan.source.sha, destination_head=plan.destination.sha,
                 checkout_ref=checkout_ref, backup=backup, temporary=temporary, edits=edits or {},
                 fast_forward_destination=plan.fast_forward_destination, push_remote=plan.push_remote, push_ref=plan.push_ref,
+                autostash=DestinationAutostash(path=autostash) if autostash else None,
             )
             self.store.save_operation(state)
             return state
@@ -82,12 +91,20 @@ class Sequencer:
         if control.notify:
             control.notify(state.model_copy(deep=True))
 
-    async def advance(self, control: RunControl | None = None, *, resume: bool = False) -> OperationState:
+    async def advance(
+        self, control: RunControl | None = None, *, resume: bool = False, autostash: Path | None = None,
+    ) -> OperationState:
         control = control or RunControl()
         with self.store.operation_lock():
             state = self.active_state()
             state.last_error = ""
             try:
+                if autostash is not None:
+                    if (state.kind != "rebase" or not state.fast_forward_destination
+                            or state.phase != "finishing" or state.autostash is not None):
+                        raise OperationError("Destination autostash is unavailable for this checkpoint.")
+                    state.autostash = DestinationAutostash(path=autostash)
+                    self.store.save_operation(state)
                 return await self.run(state, control, resume=resume)
             except Exception as error:
                 state.last_error = str(error)
@@ -97,9 +114,14 @@ class Sequencer:
     async def run(self, state: OperationState, control: RunControl, *, resume: bool) -> OperationState:
         if state.phase == "completed" or (state.phase == "paused" and not resume):
             return state
+        if (stash := state.autostash) is not None and not stash.sha:
+            await capture_autostash(self.repo, state, stash, self.store)
         if state.phase == "finishing":
             return await self.finish(state, control)
         if state.phase == "setup":
+            if stash is not None:
+                destination = await operation_checkout(self.repo, stash.path)
+                await require_clean(destination, FAST_FORWARD_DESTINATION)
             checkout = await prepare_checkout(self.repo, state)
             state.phase = "ready"
             self.save(state, control)
@@ -190,6 +212,7 @@ class Sequencer:
             self.save(state, control)
         if checkout is not None:
             await attach_or_remove(self.repo, state, checkout)
+        await restore_autostash(self.repo, state, state.result_head, self.store)
         state.phase = "completed"
         self.save(state, control)
         return state
@@ -201,6 +224,7 @@ class Sequencer:
                 raise OperationError("The operation is already complete.")
             await restore_destination(self.repo, state)
             await restore_checkout(self.repo, state, preserve_ref=bool(state.push_remote))
+            await restore_autostash(self.repo, state, state.destination_head, self.store)
             self.store.clear_operation()
             return state
 

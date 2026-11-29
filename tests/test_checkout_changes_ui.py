@@ -55,7 +55,7 @@ async def test_fast_forward_blocker_views_and_manages_destination_changes(stable
         assert isinstance(changes, CheckoutChanges)
         assert changes.repo.root == main.root
         assert changes.description == "The fast-forward destination"
-        assert "stash & retry" not in changes.query_one(KeyFooter).render().plain
+        assert "autostash" not in changes.query_one(KeyFooter).render().plain
         assert await main.resolve("HEAD") == stable_ui.main_tip
 
         select_file(changes, "bot/start.py")
@@ -141,11 +141,14 @@ async def test_finishing_replay_can_retry_after_restoring_destination(stable_ui:
 
 
 @pytest.mark.parametrize("already_started", [False, True])
-async def test_rebase_fast_forward_can_stash_and_retry(stable_ui: DemoRepo, already_started: bool) -> None:
+async def test_rebase_fast_forward_autostashes_destination(stable_ui: DemoRepo, already_started: bool) -> None:
     main = await Repository.open(stable_ui.main)
     feature = await Repository.open(stable_ui.feature)
     git(stable_ui.feature, stable_ui.env, "reset", "--keep", stable_ui.main_tip)
     commit(stable_ui.feature, stable_ui.env, "Add a guide", {"guide.md": "# Guide\n"})
+    (main.root / "old.txt").write_text("Already stashed\n", encoding="utf-8")
+    await main.git.run("stash", "push", "--include-untracked", "-m", "Existing stash")
+    existing_stash = await main.resolve("refs/stash")
     if already_started:
         branches = {item.name: item for item in await feature.branches()}
         plan = await prepare_operation(feature, "rebase", branches["feature/polls"], branches["deploy4"])
@@ -171,21 +174,19 @@ async def test_rebase_fast_forward_can_stash_and_retry(stable_ui: DemoRepo, alre
                 await pilot.pause(0.05)
         changes = current_screen(app)
         assert isinstance(changes, CheckoutChanges)
-        assert "S) stash & retry" in changes.query_one(KeyFooter).render().plain
+        assert "a) autostash" in changes.query_one(KeyFooter).render().plain
         assert changes.repo.root == main.root
-        await pilot.press("S")
+        await pilot.press("a")
         async with asyncio.timeout(8):
             while not isinstance(current_screen(app), OperationResult):
                 await pilot.pause(0.05)
         result = current_screen(app)
         assert isinstance(result, OperationResult) and not result.failed
+        assert "Restored the destination autostash." in result.summary().plain
 
     assert await main.resolve("HEAD") == await feature.resolve("HEAD")
     assert (await main.log(limit=1))[0].subject == "Add a guide"
-    assert not (await main.status()).dirty
-    assert not untracked.exists()
-    assert (await main.git.text("stash", "list")).count("gait: rebase+ff destination") == 1
-    await main.git.run("stash", "apply", "--index")
+    assert (await main.git.text("stash", "list", "--format=%H")).splitlines() == [existing_stash]
     assert await main.git.text("show", ":bot/start.py") == "STAGED = True\n"
     assert tracked.read_text(encoding="utf-8") == "UNSTAGED = True\n"
     assert untracked.read_text(encoding="utf-8") == "Keep this\n"

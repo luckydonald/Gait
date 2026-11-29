@@ -1355,3 +1355,11 @@ Source directory: /Users/user/Documents/programming/Python/Gait
 - In the _recent commits_ panel or separate view, commits already in main shall be dimmed.
 - When going through the `rebase+ff` flow, the page `The fast-forward destination has uncommitted changes` page should have an (auto)stash option.
 
+› It should then automatically apply that stash at the end in the cleanup. So just like `--autostash` usually would. The shortcut therefore shall be `a) autostash`.
+
+❯ Conversation compacted <kbd>manual</kbd>:
+> - [Result (`9611` chars, `9.42 KB`)](output/compact/002.a9317e9c-fd48-4a4c-a2a7-0683f3f5706d/result.md)
+
+❯ Conversation compacted <kbd>manual</kbd>:
+> - [Result (`14921` chars, `14.7 KB`)](output/compact/003.a9317e9c-fd48-4a4c-a2a7-0683f3f5706d/result.md)
+

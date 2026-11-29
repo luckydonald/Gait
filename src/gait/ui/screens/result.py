@@ -59,9 +59,10 @@ class OperationResult(BindingLabels, GaitScreen):
         if self.failed or self.aborted:
             message = self.message
             if self.aborted:
-                prefix, separator, tag = message.partition(" from bak/")
+                headline, newline, notice = message.partition("\n")
+                prefix, separator, tag = headline.partition(" from bak/")
                 if separator:
-                    message = f"{prefix} from {shorten_branch('bak/' + tag.removesuffix('.'), 16)}."
+                    message = f"{prefix} from {shorten_branch('bak/' + tag.removesuffix('.'), 16)}.{newline}{notice}"
             return Text(f" ✗ {message}", style=DANGER)
         state = self.operation
         if state is None:
@@ -81,6 +82,9 @@ class OperationResult(BindingLabels, GaitScreen):
             text.append(f" ✓ ai/prompt.md auto-merged in {len(state.prompt_notes)} commit(s)\n")
         if state.manual_conflicts:
             text.append(f" ✓ {len(state.manual_conflicts)} conflict step(s) resolved manually\n")
+        if stash := state.autostash:
+            icon, style = ("!", DANGER) if stash.warning else ("✓", PASEO)
+            text.append(f" {icon} {stash.notice}\n", style=style)
         text.append(f" ✓ backup: {shorten_branch(state.backup, 16)}", style=PASEO)
         return text
 
