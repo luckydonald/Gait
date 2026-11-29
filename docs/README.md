@@ -4,6 +4,11 @@ Small reusable git base for other repositories.
 
 This history is intentionally rooted at `empty/init` from `https://github.com/EmptyAAS/empty.git`. That gives multiple repos the same empty ancestor commit, which makes it possible to rebase or merge this base into another repo in a predictable way.
 
+## Gait installation
+
+From the Gait checkout, run `uv tool install . --editable` using Python 3.14 or later.
+Once installed, run `gait /path/to/checkout` from any directory.
+
 ## Quick links
 - [Include](#all-code-for-c-as-a-single-copy-pastable-one)
 - [Sidecar](#branch-splitting-cleanuncleanhistory)

@@ -1,0 +1,14 @@
+Screen {
+    background: #121212;
+    color: #d0d0d0;
+}
+
+#title-bar, #key-footer {
+    background: #444444;
+    color: #eeeeee;
+    height: auto;
+}
+
+#screen-body {
+    height: 1fr;
+}

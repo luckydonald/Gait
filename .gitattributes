@@ -119,3 +119,6 @@
 ### Opera
 *.nex  filter=lfs diff=lfs merge=lfs -text
 
+
+# Textual's generated SVG snapshots preserve indentation on empty lines.
+tests/**/__snapshots__/**/*.raw whitespace=-blank-at-eol

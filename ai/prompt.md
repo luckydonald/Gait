@@ -437,3 +437,13 @@ Paseo tests are skipped if not found.
 
 ❯ Obviously let me confirm the plan before we call codex.
 
+❯ k,
+- Shall be installed with `uv tool install . --editable` here.
+- go ahead, let codex sweat.
+
+❯ <paseo-system version="1" kind="agent-notification" source-agent-id="c771bb07-de07-4221-a2eb-615072ca87d1" message-id="e0138eeb-42f2-4a8a-872c-eba202e78b80" source-server-id="srv_7-lEIHx6hO-F" source-agent-title="Gait TUI application build" event="finished">
+Agent c771bb07-de07-4221-a2eb-615072ca87d1 (Gait TUI application build) finished.
+
+Server: srv_7-lEIHx6hO-F
+</paseo-system>
+

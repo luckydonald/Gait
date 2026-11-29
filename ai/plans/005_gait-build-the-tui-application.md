@@ -97,7 +97,7 @@ tests/
 
 Each phase lists the screens it delivers; compare each with its HTML mock (same id) before committing.
 
-0. **Skeleton.** `pyproject.toml` (requires-python `>=3.14`, deps above, dev group), `src/gait/cli.py` with `gait --version`, Textual app that shows S00 chrome, pytest + type checker config, `docs/README.md` section and `CHANGELOG.md` entry. If `uv` can't install 3.14, run `uv self update` once and note it.
+0. **Skeleton.** `pyproject.toml` (requires-python `>=3.14`, deps above, dev group), `src/gait/cli.py` with `gait --version`, Textual app that shows S00 chrome, pytest + type checker config. Gait gets installed with `uv tool install . --editable` from this repo (so `gait` works in any directory); make that work, run it once, and document it in the README, `docs/README.md` section and `CHANGELOG.md` entry. If `uv` can't install 3.14, run `uv self update` once and note it.
 1. **Core read layer + test fixtures.** `runner`, `repo`, `inprogress`, `shorten`, `state`, `paseo` (read-only), plus the from-scratch repo and paseo fixtures described under **Verification**. `tests/fixtures/demo_repo.py` builds the mock scenario: main `deploy4`, worktree `../DTB-polls` on `feature/polls` with 4 commits, one real conflict in `bot/polls.py` + `tests/test_polls.py`, a concurrent `ai/prompt.md` append on both sides, a `base/base` remote-like branch with an earlier merge.
 2. **Navigation shell.** S01 (both panes, resume/adopt banner), S01a chain, S02, S27, S29, KeyFooter, ReasonBanner, UiState persistence, `q` with confirm during operations.
 3. **Backup tag.** In `../base`, extend `scripts/°base/tag_backup.py` with an optional commit-ish argument (default `HEAD`), a `cwd` parameter and an importable `create_backup_tag(ref, cwd, remove_old=False) -> str`, as its own commit there with message `[base] [Gait] tag_backup: Accepted a commit-ish and cwd for backups of other branches.` (keep its existing style and CLI flags, run its tests in `scripts/°base/tests` if any).
@@ -126,4 +126,4 @@ Each phase lists the screens it delivers; compare each with its HTML mock (same 
 
 ## Decisions taken during implementation
 
-_(appended by the executing agent)_
+- Phase 0 uses Pyright in strict mode for the phase gate. The startup chrome displays the supplied path, available Paseo indicator and quit binding. Repository context and the rest of the bindings arrive with phase 2.
