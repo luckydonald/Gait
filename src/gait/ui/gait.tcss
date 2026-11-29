@@ -183,3 +183,7 @@ SelectList {
     height: auto;
     max-height: 14;
 }
+
+.resume-frame {
+    width: 72;
+}

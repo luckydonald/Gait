@@ -6,35 +6,76 @@ from argparse import ArgumentParser
 from importlib.metadata import version
 from pathlib import Path
 
+from rich.text import Text
 
-async def abort(path: Path) -> int:
-    from gait.core.abort import abort_operation
-    from gait.core.git.repo import Repository
+from gait.core.abort import abort_operation
+from gait.core.continuation import NoOperation, continue_operation, read_status
+from gait.core.git.repo import Repository
+from gait.output.continue_text import console_output, continuation_report, no_terminal, status_report
 
+COMMANDS = {"continue", "resolve", "abort", "status"}
+
+
+async def abort(path: Path, color: str = "auto") -> int:
+    return await command("abort", path, color)
+
+
+async def command(action: str, path: Path, color: str) -> int:
     try:
-        report = await abort_operation(await Repository.open(path))
+        repo = await Repository.open(path)
+        if action == "abort":
+            report = await abort_operation(repo)
+            console_output(Text(f"gait: {report.message}"), color)
+            return 0
+        if action == "status":
+            state, paths = await read_status(repo)
+            console_output(status_report(state, paths), color)
+            return 0
+        result = await continue_operation(repo)
+        console_output(continuation_report(result), color)
+        return int(bool(result.unresolved))
+    except NoOperation as error:
+        console_output(Text(f"gait: {error}", style="red"), color, error=True)
+        return 2
     except (OSError, RuntimeError, ValueError) as error:
-        print(f"gait: {error}", file=sys.stderr)
+        console_output(Text(f"gait: {error}", style="red"), color, error=True)
         return 1
-    print(f"gait: {report.message}")
-    return 0
+
+
+async def terminal_error(path: Path, color: str) -> int:
+    try:
+        repo = await Repository.open(path)
+        state, _ = await read_status(repo)
+    except (OSError, RuntimeError, ValueError):
+        state = None
+    console_output(no_terminal(state), color, error=True)
+    return 2
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = ArgumentParser(prog="gait", description="Git operations and conflict resolution in your terminal")
     parser.add_argument("--version", action="version", version=f"gait {version('gait')}")
-    parser.add_argument("action", nargs="?", help="a checkout path or abort")
-    parser.add_argument("path", nargs="?", type=Path, help="checkout path for abort")
-    arguments = parser.parse_args(argv)
-    if arguments.action == "abort":
-        return asyncio.run(abort(arguments.path or Path.cwd()))
-    if arguments.path is not None:
-        parser.error("provide at most one checkout path")
+    parser.add_argument("--color", choices=("auto", "always", "never"), default="auto", help="color for console output")
+    parser.add_argument("action", nargs="?", help="checkout path or continue, resolve, abort, status")
+    parser.add_argument("path", nargs="?", type=Path, help="checkout path for a command")
+    arguments = parser.parse_intermixed_args(argv)
+    action = arguments.action
+    color = arguments.color
+    if action in COMMANDS:
+        path = arguments.path or Path.cwd()
+        if action != "resolve":
+            return asyncio.run(command(action, path, color))
+    else:
+        if arguments.path is not None:
+            parser.error("provide at most one checkout path")
+        path = Path(action) if action else Path.cwd()
+    if not (sys.stdin.isatty() and sys.stdout.isatty()):
+        return asyncio.run(terminal_error(path, color))
 
     from gait.ui.app import GaitApp
 
-    app = GaitApp(Path(arguments.action) if arguments.action else Path.cwd())
+    app = GaitApp(path, resume_prompt=True, resolve=action == "resolve")
     app.run()
-    if app.exit_message:
-        print(app.exit_message)
+    if app.exit_output is not None:
+        console_output(app.exit_output, color)
     return app.return_code or 0

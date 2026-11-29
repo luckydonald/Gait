@@ -8,16 +8,18 @@ from subprocess import CalledProcessError
 from typing import ClassVar
 
 from pydantic import ValidationError
+from rich.text import Text
 from textual.app import App, ComposeResult
 from textual.binding import Binding, BindingType
 from textual.events import Event, Key
 from textual.widgets import Static
 
 from gait.core.abort import abort_operation
-from gait.core.adopt import adopt_operation, continue_adopted
+from gait.core.adopt import adopt_operation
 from gait.core.conflicts.models import Choice
 from gait.core.conflicts.review import Review, review_conflict
-from gait.core.conflicts.session import ConflictSession, stage_external_resolutions
+from gait.core.conflicts.session import ConflictSession
+from gait.core.continuation import continue_operation, files_digest, operation_repo, prepare_handoff
 from gait.core.git.details import CommitDetails, commit_patch
 from gait.core.git.repo import Commit, Repository
 from gait.core.git.runner import CommandError
@@ -26,9 +28,11 @@ from gait.core.operation import OperationError, OperationPlan
 from gait.core.sequencer import Sequencer
 from gait.core.shorten import shorten_branch
 from gait.core.state import CommitEdit, OperationState, StateStore, UiState
+from gait.output.continue_text import handoff
 from gait.ui import editing
 from gait.ui.dialogs.confirm import ConfirmDialog
 from gait.ui.dialogs.help import HelpDialog
+from gait.ui.dialogs.resume import ResumeAction, ResumeDialog
 from gait.ui.dialogs.whole_file import WholeFilePicker
 from gait.ui.screens.base import HELP, QUIT, GaitScreen
 from gait.ui.screens.browser import FileBrowser
@@ -53,7 +57,7 @@ class GaitApp(App[None]):
         HELP, QUIT, Binding("ctrl+c", "interrupt", show=False, priority=True),
     ]
 
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: Path, *, resume_prompt: bool = False, resolve: bool = False) -> None:
         super().__init__()
         self.checkout = path.resolve()
         self.repository_view: RepositoryView | None = None
@@ -62,6 +66,10 @@ class GaitApp(App[None]):
         self.operation: OperationState | None = None
         self.ui_state = UiState()
         self.exit_message = ""
+        self.exit_output: Text | None = None
+        self.resume_prompt = resume_prompt
+        self.request_resolve = resolve
+        self.handoff_pending = False
 
     @property
     def view(self) -> RepositoryView:
@@ -119,6 +127,57 @@ class GaitApp(App[None]):
         await self.push_screen(screen)
         if startup_warning:
             screen.reason(startup_warning)
+        elif self.resume_prompt and self.active_operation is not None:
+            await self.show_resume_prompt(self.active_operation)
+        elif self.request_resolve and self.view.adopted is not None:
+            await self.dashboard_action("resume", None, screen=screen)
+        elif self.request_resolve:
+            screen.reason("No operation is in progress.")
+
+    async def show_resume_prompt(self, state: OperationState) -> None:
+        changed: list[str] = []
+        if state.paused_at:
+            latest = await files_digest(await operation_repo(self.view.repo, state))
+            changed = sorted(path for path in latest.keys() | state.pause_files.keys() if latest.get(path) != state.pause_files.get(path))
+        self.push_screen(ResumeDialog(state, changed), self.resume_answer)
+
+    async def resume_answer(self, choice: ResumeAction | None) -> None:
+        current = self.active_operation
+        if current is None:
+            return
+        if choice == "resolve":
+            if current.phase == "conflict":
+                await self.open_conflict(current)
+            else:
+                await self.show_progress(current)
+        elif choice == "abort":
+            self.confirm_abort(self.abort_confirmed)
+        elif choice == "check" and isinstance(self.screen, GaitScreen):
+            await self.run_continue_check(self.screen)
+
+    async def run_continue_check(self, screen: GaitScreen) -> None:
+        try:
+            result = await continue_operation(self.view.repo)
+        except (OSError, RuntimeError, ValueError) as error:
+            screen.reason(str(error))
+            return
+        self.operation = result.after
+        if result.unresolved:
+            if isinstance(screen, ConflictOverview) and screen.session.step == self.conflict_step(result.after):
+                screen.session.state = result.after
+                await screen.refresh_files()
+                count = len(result.unresolved)
+                noun = "file remains" if count == 1 else "files remain"
+                screen.reason(f"{count} unresolved {noun}. Finish resolving before continuing.")
+            else:
+                await self.open_conflict(result.after, replace=isinstance(screen, ConflictOverview))
+        else:
+            self.show_operation_result(result.after, "")
+
+    def conflict_step(self, state: OperationState) -> str:
+        from gait.core.continuation import pending_sha
+
+        return pending_sha(state)
 
     async def refresh_repo(self, repo: Repository) -> None:
         view = await load_repository_view(repo)
@@ -250,31 +309,7 @@ class GaitApp(App[None]):
         self.push_screen(OriginalDiff(review, session, path, patch))
 
     async def continue_conflict(self, screen: ConflictOverview) -> None:
-        session = screen.session
-        state = session.state
-        try:
-            with session.store.operation_lock():
-                session.refresh_state()
-                remaining = await stage_external_resolutions(session.repo)
-            if remaining:
-                await screen.refresh_files()
-                count = len(remaining)
-                if count == 1:
-                    screen.reason("1 unresolved file remains. Finish resolving before continuing.")
-                else:
-                    screen.reason(f"{count} unresolved files remain. Finish resolving before continuing.")
-                return
-            if state.adopted:
-                updated = await continue_adopted(self.view.repo, state)
-                self.operation = updated
-                if updated.phase == "conflict":
-                    await self.open_conflict(updated, replace=True)
-                else:
-                    self.show_operation_result(updated, "")
-            else:
-                await self.show_progress(state, replace=True)
-        except (OSError, RuntimeError, ValueError) as error:
-            screen.reason(str(error))
+        await self.run_continue_check(screen)
 
     async def finish_resolving(self, accepted: bool | None) -> None:
         if accepted:
@@ -372,9 +407,23 @@ class GaitApp(App[None]):
             await self.pop_screen()
 
     def leave_for_continue(self) -> None:
-        self.exit_message = "gait: operation paused. Run gait continue to resume."
-        self.persist_ui()
-        self.exit()
+        if not self.handoff_pending:
+            self.handoff_pending = True
+            self.run_worker(self.write_handoff(), group="handoff", exclusive=True)
+
+    async def write_handoff(self) -> None:
+        try:
+            state, paths = await prepare_handoff(self.view.repo)
+            self.operation = state
+            self.exit_output = handoff(state, paths, StateStore(self.view.repo), self.view.repo.root)
+            self.exit_message = self.exit_output.plain
+            self.persist_ui()
+            self.exit()
+        except (OSError, RuntimeError, ValueError) as error:
+            if isinstance(self.screen, GaitScreen):
+                self.screen.reason(str(error))
+        finally:
+            self.handoff_pending = False
 
     async def result_cleanup(self, screen: GaitScreen, state: OperationState) -> None:
         screen.reason("Cleanup is unavailable.")

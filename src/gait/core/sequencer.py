@@ -151,13 +151,14 @@ class Sequencer:
         if head == state.step_head:
             state.step_tree = (await checkout.git.text("write-tree")).strip()
             self.save(state, control)
-            await commit_step(checkout, state, sha)
+            head = await commit_step(checkout, state, sha)
         else:
             commit = (await checkout.log(head, 1))[0]
             tree = (await checkout.git.text("rev-parse", f"{head}^{{tree}}")).strip()
             parents = (state.step_head, state.source_head) if state.kind == "merge" else (state.step_head,)
             if commit.parents != parents or not state.step_tree or tree != state.step_tree:
                 raise OperationError("HEAD changed outside the saved replay step.")
+        state.replayed[sha] = head
         state.index += 1
         state.step_head = ""
         state.step_tree = ""

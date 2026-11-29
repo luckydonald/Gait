@@ -59,6 +59,11 @@ class OperationState(BaseModel):
     prompt_notes: dict[str, dict[str, int]] = Field(default_factory=dict)
     manual_conflicts: list[str] = Field(default_factory=list)
     last_error: str = ""
+    replayed: dict[str, str] = Field(default_factory=dict)
+    paused_at: str = ""
+    pause_files: dict[str, str] = Field(default_factory=dict)
+    draft_step: str = ""
+    draft_digest: str = ""
     resolutions: dict[str, ResolutionRecord] = Field(default_factory=dict)
     version: Literal[1] = 1
 
@@ -108,6 +113,7 @@ class StateStore:
         self.directory = repo.common_dir / ".gait"
         self.operation_path = self.directory / "state.json"
         self.ui_path = self.directory / "ui.json"
+        self.message_path = self.directory / "commit-msg.txt"
         self.lock_path = self.directory / "operation.lock"
         self.editor_directory = repo.git_dir / ".gait" / "tmp"
 
@@ -129,6 +135,7 @@ class StateStore:
 
     def clear_operation(self) -> None:
         self.operation_path.unlink(missing_ok=True)
+        self.message_path.unlink(missing_ok=True)
 
     def load_ui(self) -> UiState:
         return load_model(self.ui_path, UiState) or UiState()

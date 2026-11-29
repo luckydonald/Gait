@@ -84,8 +84,13 @@ async def test_restart_opens_paused_progress_and_can_leave_for_continue(stable_u
         assert isinstance(app.screen, Progress)
         assert "␣) resume" in app.screen.query_one(KeyFooter).render().plain
         await pilot.press("C")
+        async with asyncio.timeout(8):
+            while app.exit_output is None:
+                await asyncio.sleep(0.05)
     assert "gait continue" in app.exit_message
-    assert seq.store.load_operation() == paused
+    saved = seq.store.load_operation()
+    assert saved and saved.phase == paused.phase and saved.index == paused.index
+    assert saved.paused_at and seq.store.message_path.is_file()
 
 
 async def test_abort_cli_restores_saved_operation(isolated_demo: DemoRepo) -> None:

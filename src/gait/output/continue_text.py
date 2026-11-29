@@ -1,0 +1,102 @@
+"""S17, S18 and S19 console text and colors."""
+
+import json
+import os
+from pathlib import Path
+
+from rich.console import Console
+from rich.text import Text
+
+from gait.core.continuation import ContinueResult, Unresolved, pending_sha
+from gait.core.state import OperationState, StateStore
+
+
+def console_output(text: Text, color: str = "auto", *, error: bool = False) -> None:
+    options = None if color == "auto" else color == "always"
+    console = Console(
+        stderr=error, force_terminal=options, no_color=None if color == "auto" else color == "never",
+        color_system="standard" if color == "always" else "auto",
+    )
+    console.print(text, soft_wrap=True, highlight=False)
+
+
+def describe(state: OperationState) -> str:
+    line = f"{state.kind} {state.branch} → {state.destination}"
+    sha = pending_sha(state)
+    if sha and state.kind != "merge":
+        line += f", commit {state.index + 1}/{len(state.commits)} {sha[:8]}"
+    return line
+
+
+def handoff(state: OperationState, paths: tuple[Unresolved, ...], store: StateStore, cwd: Path) -> Text:
+    text = Text("gait: paused ")
+    text.append(describe(state) + ".\n", style="yellow")
+    for index, item in enumerate(paths):
+        count = f"{item.hunks} {'hunk' if item.hunks == 1 else 'hunks'}" if item.hunks else "unmerged"
+        text.append(f"  {'unresolved' if index == 0 else '':<12} {item.path.as_posix():<25} {count}\n", style="red")
+    if state.draft_step:
+        text.append(f"  commit msg   {os.path.relpath(store.message_path, cwd)}   (edit to change message/metadata)\n")
+    text.append(f"  state        {os.path.relpath(store.operation_path, cwd)}\n\n")
+    text.append("Fix the files with any tool, then run:   gait continue\n")
+    text.append("Back to the interactive resolver:        gait resolve\n")
+    text.append("Give up and restore the backup tag:      gait abort")
+    return text
+
+
+def unresolved_rows(items: tuple[Unresolved, ...]) -> Text:
+    text = Text("gait: still unresolved:\n", style="red")
+    for item in items:
+        where = f"{item.path}:{item.line}" if item.line is not None else str(item.path)
+        detail = f"conflict markers present ({item.marker})" if item.marker else "unmerged in Git index"
+        text.append(f"  {where}  {detail}\n")
+    return text
+
+
+def continuation_report(result: ContinueResult) -> Text:
+    text = Text()
+    before, after = result.before, result.after
+    for index, sha in enumerate(after.commits):
+        if sha in before.replayed or sha not in after.replayed:
+            continue
+        word = "resolved and committed" if sha in after.manual_conflicts else "committed"
+        line = f"gait: commit {index + 1}/{len(after.commits)} {sha[:8]} {word} as {after.replayed[sha][:8]}."
+        if notes := after.prompt_notes.get(sha):
+            line += " " + ", ".join(f"{path} auto-merged" for path in notes) + "."
+        text.append(line + "\n", style="green")
+    if result.unresolved:
+        description = describe(after)
+        if pending_sha(before) == pending_sha(after) and result.subject:
+            description += " " + json.dumps(result.subject, ensure_ascii=False)
+        text.append(f"gait: {description}.\n")
+        text.append_text(unresolved_rows(result.unresolved))
+        text.append("gait: fix and run `gait continue` again.")
+    else:
+        if after.destination_moved and not before.destination_moved:
+            text.append(f"gait: fast-forwarded {after.destination} {after.destination_head[:7]} → {after.result_head[:7]}.\n", style="blue")
+        text.append(
+            f"gait: done. Run `gait cleanup {after.branch}` or `gait` for the interactive cleanup.",
+            style="green",
+        )
+    return text
+
+
+def status_report(state: OperationState | None, paths: tuple[Unresolved, ...]) -> Text:
+    if state is None:
+        return Text("gait: no saved operation.")
+    text = Text(f"gait: {describe(state)}. {state.phase}.")
+    if paths:
+        text.append("\n")
+        text.append_text(unresolved_rows(paths))
+        text.rstrip()
+    return text
+
+
+def no_terminal(state: OperationState | None) -> Text:
+    text = Text("gait: error: no TTY, the interactive UI can't start.", style="red")
+    if state is None or state.phase == "completed":
+        return text
+    text.append(f"\ngait: resumable {describe(state)}.\ngait: use one of:\n", style="not bold default")
+    text.append("  gait continue    check the files and continue\n", style="default")
+    action = "abort the operation" if not state.backup else f"restore {state.backup} and drop the operation"
+    text.append(f"  gait abort       {action}\n  gait status      show the current state", style="default")
+    return text

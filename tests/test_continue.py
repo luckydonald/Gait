@@ -1,0 +1,123 @@
+"""Shell continuation, stable plain output and saved-operation snapshots."""
+
+import subprocess
+import sys
+from datetime import datetime
+from pathlib import Path
+
+import pytest
+from rich.text import Text
+from textual.app import ComposeResult
+from textual.pilot import Pilot
+from textual.screen import Screen
+from textual.widgets import Static
+
+from gait.core.continuation import continue_operation, prepare_handoff
+from gait.core.git.repo import Repository
+from gait.core.state import StateStore
+from gait.output.continue_text import continuation_report, handoff, no_terminal
+from gait.ui.app import GaitApp
+from gait.ui.dialogs.resume import ResumeDialog
+from tests.fixtures.demo_repo import DemoRepo
+from tests.test_conflict_core import start_conflict
+from tests.test_conflict_ui import wait_for_overview
+from tests.test_navigation import current_screen
+from tests.test_navigation import stable_ui as stable_ui
+from tests.test_skeleton import SnapCompare
+
+NOW = datetime.fromisoformat("2026-11-28T20:44:00+01:00")
+
+
+def run_gait(path: Path, *args: str, color: str = "never") -> subprocess.CompletedProcess[str]:
+    executable = Path(sys.executable).with_name("gait")
+    return subprocess.run([executable, *args, f"--color={color}"], cwd=path, text=True, capture_output=True)
+
+
+def resolve_files(checkout: Path) -> None:
+    (checkout / "bot/polls.py").write_text("def prompt() -> str:\n    return 'resolved in shell'\n", encoding="utf-8")
+    (checkout / "tests/test_polls.py").write_text(
+        "from bot.polls import prompt\nassert prompt() == 'resolved in shell'\n", encoding="utf-8",
+    )
+
+
+async def test_plain_continue_and_metadata_use_saved_checkpoint(isolated_demo: DemoRepo) -> None:
+    await start_conflict(isolated_demo)
+    repo = await Repository.open(isolated_demo.main)
+    state, unresolved = await prepare_handoff(repo, now=NOW)
+    assert len(unresolved) == 2
+    store = StateStore(repo)
+    assert state.draft_step
+    blocked = run_gait(repo.root, "continue")
+    assert blocked.returncode == 1 and not blocked.stderr
+    assert blocked.stdout.startswith("gait: rebase feature/polls → deploy4, commit 3/4")
+    assert "gait: still unresolved:" in blocked.stdout and "bot/polls.py:" in blocked.stdout
+    assert "\x1b[" not in blocked.stdout
+    assert "\x1b[" in run_gait(repo.root, "continue", color="always").stdout
+
+    without_tty = run_gait(repo.root, "resolve")
+    assert without_tty.returncode == 2
+    assert without_tty.stderr.startswith("gait: error: no TTY")
+    assert "gait: resumable rebase" in without_tty.stderr
+
+    draft = store.message_path
+    draft.write_text(
+        draft.read_text(encoding="utf-8").replace("Update poll text", "Resolved using console").replace(
+            "| Author Name | `Gait Fixture` |", "| Author Name | `Shell Editor` |",
+        ),
+        encoding="utf-8",
+    )
+    resolve_files(isolated_demo.feature)
+    done = run_gait(repo.root, "continue")
+    assert done.returncode == 0 and not done.stderr
+    assert "resolved and committed as" in done.stdout
+    assert "gait: fast-forwarded deploy4" in done.stdout and "gait: done." in done.stdout
+    commits = await repo.log("deploy4", 3)
+    assert commits[1].subject == "Resolved using console" and commits[1].author == "Shell Editor"
+    assert "completed" in run_gait(repo.root, "status").stdout
+
+
+async def test_saved_resume_prompt_returns_to_resolver(stable_ui: DemoRepo) -> None:
+    await start_conflict(stable_ui)
+    app = GaitApp(stable_ui.main, resume_prompt=True, resolve=True)
+    async with app.run_test(size=(100, 30)) as pilot:
+        await pilot.pause()
+        assert isinstance(current_screen(app), ResumeDialog)
+        await pilot.press("enter")
+        assert (await wait_for_overview(app, pilot)).session.state.kind == "rebase"
+
+
+class ConsoleCapture(Screen[None]):
+    def __init__(self, text: Text) -> None:
+        super().__init__()
+        self.text = text
+
+    def compose(self) -> ComposeResult:
+        yield Static(self.text)
+
+
+@pytest.mark.parametrize("screen_id", ["S17", "S18", "S18-done", "S19", "S19-no-tty"])
+def test_continue_snapshot(screen_id: str, stable_ui: DemoRepo, snap_compare: SnapCompare) -> None:
+    app = GaitApp(stable_ui.main)
+
+    async def drive(pilot: Pilot[None]) -> None:
+        await start_conflict(stable_ui)
+        repo = await Repository.open(stable_ui.main)
+        state, paths = await prepare_handoff(repo, now=NOW)
+        app.operation = state
+        if screen_id == "S19":
+            (stable_ui.feature / "bot/polls.py").write_text("# partially edited from prompt\n", encoding="utf-8")
+            await app.show_resume_prompt(state)
+            return
+        if screen_id == "S17":
+            text = handoff(state, paths, StateStore(repo), repo.root)
+        elif screen_id == "S19-no-tty":
+            text = Text("$ gait\n").append_text(no_terminal(state)).append("\nexit code 2")
+        else:
+            if screen_id == "S18-done":
+                resolve_files(stable_ui.feature)
+            report = await continue_operation(repo)
+            text = Text("$ gait continue\n").append_text(continuation_report(report))
+            text.append(f"\nexit code {int(bool(report.unresolved))}")
+        app.push_screen(ConsoleCapture(text))
+
+    assert snap_compare(app, terminal_size=(100, 30), run_before=drive)
