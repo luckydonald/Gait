@@ -1,0 +1,168 @@
+"""S01 dashboard and its two independently navigable panes."""
+
+import os
+from pathlib import Path
+from typing import ClassVar
+
+from rich.text import Text
+from textual.app import ComposeResult
+from textual.binding import Binding, BindingType
+from textual.containers import Horizontal, Vertical
+from textual.events import ScreenResume
+from textual.widgets import Static
+
+from gait.core.git.repo import Commit
+from gait.core.shorten import cell_width, shorten_branch, take_cells
+from gait.ui.screens.base import ListScreen
+from gait.ui.screens.repository_view import CheckoutRow
+from gait.ui.theme import BRANCH, DANGER, MAIN, SHA
+from gait.ui.widgets.select_list import Row, SelectList
+
+
+def column(text: str, width: int, style: str = "") -> Text:
+    clipped = text if cell_width(text) <= width else take_cells(text, width - 1) + "…"
+    return Text().append(clipped + " " * (width - cell_width(clipped)), style=style)
+
+
+def counts_text(row: CheckoutRow, main: str) -> str:
+    if row.name == main:
+        return "(main)"
+    if row.counts:
+        return f"↑{row.counts.ahead} ↓{row.counts.behind}"
+    if row.branch and row.branch.remote:
+        return "remote"
+    return "–"
+
+
+def relative_path(path: Path, base: Path) -> str:
+    return os.path.relpath(path, base)
+
+
+def commit_label(commit: Commit, *, full: bool = False) -> Text:
+    line = Text().append(commit.short, style=SHA)
+    line.append(f"  {commit.date[5:]}")
+    if full:
+        line.append(f" {commit.authored_at[11:16]}  ")
+        line.append_text(column(commit.author, 14))
+    line.append(f"  {commit.subject}")
+    return line
+
+
+class Dashboard(ListScreen):
+    screen_id = "S01"
+    BINDINGS: ClassVar[list[BindingType]] = [
+        Binding("r", "command('rebase')", "rebase+ff into main"),
+        Binding("m", "command('merge')", "merge into main"),
+        Binding("b", "command('base')", "base/base"),
+        Binding("l", "command('log')", "commits"),
+        Binding("w", "worktrees", "worktrees & workspaces"),
+        Binding("f", "command('fetch')", "fetch --all"),
+        Binding("p", "command('pull')", "pull"),
+        Binding("left", "pane('left')", "switch pane", key_display="←→/tab"),
+        Binding("right", "pane('right')", "switch pane", key_display="←→/tab"),
+        Binding("tab,shift+tab", "pane('next')", "switch pane", key_display="←→/tab"),
+        Binding("enter", "open", "open", key_display="⏎"),
+        Binding("c", "command('resume')", "continue", show=False),
+        Binding("A", "command('abort')", "abort", show=False, key_display="A"),
+    ]
+
+    def contents(self) -> ComposeResult:
+        yield Static(self.resume_banner(), id="resume-banner", markup=False)
+        with Horizontal(id="dashboard-panes"):
+            with Vertical(id="dashboard-left"):
+                yield Static(" Worktrees / workspaces", classes="pane-heading")
+                yield SelectList(self.saved, id="dashboard-branches", active=self.saved.pane == "left")
+            with Vertical(id="dashboard-right"):
+                heading = Text(" Recent commits on ")
+                heading.append(self.gait.view.main_branch, style=MAIN)
+                yield Static(heading, classes="pane-heading")
+                yield SelectList(
+                    self.gait.ui_state.screen("S01-commits"), id="dashboard-commits", active=self.saved.pane == "right"
+                )
+
+    def resume_banner(self) -> Text:
+        message = Text()
+        operation = self.gait.operation
+        if operation:
+            message.append(f" ! Unfinished {operation.kind}: ")
+            message.append(operation.branch, style=f"{BRANCH} on #121212")
+            message.append(" onto ")
+            message.append(operation.destination, style=f"{MAIN} on #121212")
+            if operation.commits:
+                step = min(operation.index, len(operation.commits) - 1)
+                message.append(f", stopped at {step + 1}/{len(operation.commits)} (")
+                message.append(operation.commits[step][:8], style=f"{SHA} on #121212")
+                message.append(")")
+            message.append(".  c) continue  A) abort")
+        elif self.gait.view.adopted:
+            _, adopted = self.gait.view.adopted
+            count = len(adopted.unmerged)
+            message.append(
+                f" ! git {adopted.kind} in progress (not started by Gait), {count} conflicting "
+                f"{'file' if count == 1 else 'files'}.  c) resolve in Gait  A) abort"
+            )
+        return message
+
+    @property
+    def listing(self) -> SelectList:
+        return self.query_one("#dashboard-branches" if self.saved.pane == "left" else "#dashboard-commits", SelectList)
+
+    @property
+    def selected_checkout(self) -> CheckoutRow | None:
+        selected = self.query_one("#dashboard-branches", SelectList).selected
+        return next((row for row in self.gait.view.rows if selected and row.key == selected.key), None)
+
+    def refresh_rows(self) -> None:
+        banner = self.query_one("#resume-banner", Static)
+        message = self.resume_banner()
+        banner.update(message)
+        banner.display = bool(message)
+        view = self.gait.view
+        rows = [
+            Row(row.key, self.branch_label(row))
+            for row in view.rows if row.branch is not None or row.worktree is not None
+        ]
+        self.query_one("#dashboard-branches", SelectList).set_rows(rows)
+        self.query_one("#dashboard-commits", SelectList).set_rows(
+            [Row(commit.sha, commit_label(commit)) for commit in self.gait.recent]
+        )
+
+    def on_mount(self) -> None:
+        self.refresh_rows()
+
+    def on_screen_resume(self, event: ScreenResume) -> None:
+        if self.is_mounted:
+            self.refresh_rows()
+
+    def branch_label(self, row: CheckoutRow) -> Text:
+        view = self.gait.view
+        label = column(shorten_branch(row.name, 16), 17, MAIN if row.name == view.main_branch else BRANCH)
+        label.append_text(column(counts_text(row, view.main_branch), 10))
+        label.append("✗ " if row.status and row.status.dirty else "  ", style=DANGER)
+        label.append(relative_path(row.worktree.path, view.primary) if row.worktree else "–")
+        return label
+
+    def action_pane(self, pane: str) -> None:
+        if pane == "next":
+            pane = "right" if self.saved.pane == "left" else "left"
+        self.saved.pane = pane
+        for name, condition in (("branches", pane == "left"), ("commits", pane == "right")):
+            listing = self.query_one(f"#dashboard-{name}", SelectList)
+            listing.active = condition
+            listing.redraw()
+        self.selection_changed()
+
+    async def action_open(self) -> None:
+        if self.saved.pane == "right":
+            commit = self.listing.selected
+            await self.gait.show_commits(self.gait.view.main_branch, commit.key if commit else None)
+        elif chosen := self.selected_checkout:
+            await self.gait.show_checkout_commits(chosen)
+
+    def action_worktrees(self) -> None:
+        from gait.ui.screens.worktrees import Worktrees
+
+        self.gait.push_screen(Worktrees())
+
+    async def action_command(self, name: str) -> None:
+        await self.gait.dashboard_action(name, self.selected_checkout, screen=self)

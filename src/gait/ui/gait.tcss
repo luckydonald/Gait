@@ -12,3 +12,102 @@ Screen {
 #screen-body {
     height: 1fr;
 }
+
+#reason-banner {
+    height: auto;
+    background: #af0000;
+    color: #ffffff;
+}
+
+#screen-body {
+    padding: 0;
+}
+
+#resume-banner {
+    background: #d7af00;
+    color: #121212;
+    height: auto;
+}
+
+#dashboard-panes {
+    height: 1fr;
+}
+
+#dashboard-left {
+    width: 49%;
+    height: 1fr;
+    border-right: solid #999999;
+}
+
+#dashboard-right {
+    width: 1fr;
+    height: 1fr;
+}
+
+.pane-heading, #worktree-details {
+    height: auto;
+}
+
+SelectList {
+    height: 1fr;
+    scrollbar-size: 0 1;
+}
+
+.select-list-content {
+    height: auto;
+}
+
+#worktree-rows {
+    height: auto;
+    max-height: 1fr;
+}
+
+#worktree-details {
+    margin-top: 1;
+}
+
+.dim {
+    color: #999999;
+}
+
+#commit-filter {
+    height: 3;
+}
+
+.history-content, #patch-scroll {
+    height: 1fr;
+}
+
+.gait-modal {
+    align: center middle;
+    background: #000000 60%;
+}
+
+.gait-modal #key-footer {
+    dock: bottom;
+    width: 100%;
+}
+
+#confirm-frame, #help-frame {
+    width: 70;
+    max-width: 100%;
+    height: auto;
+    max-height: 90%;
+    border: solid #a0a0a0;
+    padding: 1 2;
+    background: #121212;
+}
+
+#confirm-frame.destructive {
+    border: solid #d75f5f;
+}
+
+#confirm-buttons {
+    content-align: center middle;
+    height: auto;
+    margin-top: 1;
+}
+
+#help-frame {
+    width: 74;
+}

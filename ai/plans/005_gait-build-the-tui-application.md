@@ -128,3 +128,4 @@ Each phase lists the screens it delivers; compare each with its HTML mock (same 
 
 - Phase 0 uses Pyright in strict mode for the phase gate. The startup chrome displays the supplied path, available Paseo indicator and quit binding. Repository context and the rest of the bindings arrive with phase 2.
 - Phase 1 uses Paseo 0.18.1's `workspaceId`, `cwd` and `name` fields for workspace matching and `id`, `workspaceId` and `status` for agents. Fixture workspaces use local isolation so archiving leaves Git worktree teardown to the fixture.
+- Phase 2 defaults the main role to the primary checkout’s branch. S01a uses actual commit authors and timestamps, and the initial S07 patch viewer shows Git’s diff headers. The S02 workspace-only rows belong to the current Paseo project.

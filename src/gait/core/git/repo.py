@@ -50,6 +50,8 @@ class Commit:
     parents: tuple[str, ...]
     date: str
     subject: str
+    author: str
+    authored_at: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -195,14 +197,14 @@ class Repository:
                 return []
             raise
         output = await self.git.text(
-            "log", "-z", f"-{limit}", "--format=%H%x00%h%x00%P%x00%as%x00%s", sha, "--"
+            "log", "-z", f"-{limit}", "--format=%H%x00%h%x00%P%x00%as%x00%s%x00%an%x00%aI", sha, "--"
         )
         commits: list[Commit] = []
         if not output:
             return commits
         fields = output.removesuffix("\0").split("\0")
-        for full, short, parents, date, subject in batched(fields, 5, strict=True):
-            commits.append(Commit(full, short, tuple(parents.split()), date, subject))
+        for full, short, parents, date, subject, author, authored_at in batched(fields, 7, strict=True):
+            commits.append(Commit(full, short, tuple(parents.split()), date, subject, author, authored_at))
         return commits
 
     async def remotes(self) -> list[Remote]:

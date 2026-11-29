@@ -1,6 +1,7 @@
 """Exercise Git's read layer on generated checkouts."""
 
 import asyncio
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -110,3 +111,16 @@ async def test_adoptable_git_operations(isolated_demo: DemoRepo, kind: str) -> N
     assert Path("bot/polls.py") in operation.unmerged
     await repo.git.run(kind, "--abort")
     assert await detect_operation(repo) is None
+
+
+async def test_commit_details_and_patch(isolated_demo: DemoRepo) -> None:
+    from gait.core.git.details import commit_details, commit_patch
+
+    repo = await Repository.open(isolated_demo.main)
+    commit = (await repo.log("deploy4", 1))[0]
+    details = await commit_details(repo, commit)
+    assert commit.author == "Gait Fixture"
+    assert datetime.fromisoformat(commit.authored_at) == datetime(2025, 11, 27, 12, tzinfo=UTC)
+    assert [(change.path, change.added, change.removed) for change in details.files] == [(Path("bot/start.py"), 1, 0)]
+    assert "+GROUPS = True" in await commit_patch(repo, commit.sha, Path("bot/start.py"))
+    assert await commit_patch(repo, commit.sha, Path("bot/polls.py")) == ""

@@ -15,6 +15,7 @@ class Workspace(BaseModel):
     path: Path = Field(validation_alias="cwd")
     title: str = Field(validation_alias="name")
     background: bool = False
+    project_id: str | None = Field(default=None, validation_alias="project")
 
 
 class Agent(BaseModel):
@@ -25,10 +26,16 @@ class Agent(BaseModel):
     status: str
 
 
+class Project(BaseModel):
+    id: str = Field(validation_alias="projectId")
+    path: Path
+
+
 @dataclass(frozen=True, slots=True)
 class PaseoOverview:
     workspaces: tuple[Workspace, ...]
     agents: tuple[Agent, ...]
+    projects: tuple[Project, ...] = ()
 
     def workspace_at(self, path: Path) -> Workspace | None:
         matches = (space for space in self.workspaces if space.path.resolve() == path.resolve())
@@ -53,11 +60,14 @@ class Paseo:
             return await run_command(self.executable, *args, cwd=self.cwd, check=check)
 
     async def overview(self) -> PaseoOverview:
-        workspaces, agents = await asyncio.gather(
+        workspaces, agents, projects = await asyncio.gather(
             self.run("workspace", "ls", "--background", "--json"),
             self.run("ls", "--global", "--background", "--json"),
+            self.run("project", "ls", "--json"),
         )
-        return PaseoOverview(parse_workspaces(workspaces.stdout), parse_agents(agents.stdout))
+        return PaseoOverview(
+            parse_workspaces(workspaces.stdout), parse_agents(agents.stdout), parse_projects(projects.stdout)
+        )
 
 
 def parse_workspaces(data: bytes) -> tuple[Workspace, ...]:
@@ -66,3 +76,7 @@ def parse_workspaces(data: bytes) -> tuple[Workspace, ...]:
 
 def parse_agents(data: bytes) -> tuple[Agent, ...]:
     return TypeAdapter(tuple[Agent, ...]).validate_json(data)
+
+
+def parse_projects(data: bytes) -> tuple[Project, ...]:
+    return TypeAdapter(tuple[Project, ...]).validate_json(data)
