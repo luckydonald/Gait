@@ -432,5 +432,6 @@ Read [@`ai/prompt.md`](./prompt.md) and all files mentioned there; all the `ai/p
 
 ❯ Tell it to enable the [/commit-with-lplp-style](./skills/commit-with-lplp-style/SKILL.md)
 
-❯ The plan will then once more be executed by codex.
+❯ The automated tests shall generate a new git repo from scratch and then generate branches and worktrees, add those to Paseo (those needs to properly cleaned up afterwards).
+Paseo tests are skipped if not found.
 
