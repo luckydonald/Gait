@@ -133,7 +133,9 @@ async def test_cleanup_highlights_the_running_step(stable_ui: DemoRepo, monkeypa
             assert screen.index == 1
         finally:
             release.set()
-        await app.workers.wait_for_complete()
+        async with asyncio.timeout(5):
+            while screen.running:
+                await pilot.pause(0.05)
         assert screen.completed[1] == "done"
 
 
@@ -152,7 +154,9 @@ async def test_auto_cleanup_waits_for_dirty_confirmation(stable_ui: DemoRepo) ->
         assert StateStore(repo).operation_path.exists()
         assert stable_ui.feature.exists()
         await pilot.press("a", "left", "enter")
-        await app.workers.wait_for_complete()
+        async with asyncio.timeout(5):
+            while screen.running:
+                await pilot.pause(0.05)
         assert screen.completed == ["skipped", "done", "done", "done"]
         assert not stable_ui.feature.exists()
         assert "feature/polls" not in {branch.name for branch in await repo.branches()}
