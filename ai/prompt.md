@@ -1494,3 +1494,103 @@ Server: srv_7-lEIHx6hO-F
 > - [Answer (`3002` chars, `2.93 KB`)](output/agents/022.blg31cwuq/result.md)
 > - [Raw log (`5082` chars, `4.96 KB`)](/private/tmp/claude-501/-Users-user-Documents-programming-Python-Gait/f356605b-3375-48f6-82b4-75c5a7958775/tasks/blg31cwuq.output)
 
+❯ Have the initial split pane concept more deeply.
+Yeah, i'll try to explain it differenentls:
+The initial screen is the worktrees and the commits there of.
+Upon start, the worktree list pane is selected.
+Now, left shall select the commit list (as before),
+but move that pane to the left split, and have the next view normally reached with enter be the right split.
+This means, the right arrow would move through split panes vertically, a bit like cover flow, what previously enter did, and left does the same as esc did:
+1.  worktrees / workspaces
+2. Recent commits on {branch}
+3. Commit details
+4. Changed files (tree)
+5. File diff display
+
+A bit like the macOS folder drilldown thingo, which also ends with the file right-most.
+Now enter usually opens the (former) full screen view, where another enter or escape would continue as before.
+F11 toggles between that "full screen" view and the split pane view.
+On very narrow-width screens, it could be going single-screen mode automatically. The breakpoint for that has yet to be decided. Possibly < 40 columns, the main screen looks usable enough on my phone which gives it 51 columns (and 21 rows with the keyboard extended).
+
+Follow [/loop-todo-codex](./skills/loop-todo-codex/SKILL.md) but don't do any todo sync/mcp stuff, as _this message_ is the todo.
+
+Second commit:
+The same to the left from the main menu, however I currently forgot what view I wanted to put there. Gimme some recommendations.
+
+Bonus commit: rename all `↑↓) move` to `↑↓) navigate`, analog for any `←→) move`.
+
+❯ Question answered.
+> <details><summary>
+>
+>> 1. Second commit: which view should open when you press ← on the worktrees / workspaces list (the level left of the main menu)?
+>> 2. Below which terminal width should Gait switch to the single-pane view on its own? At your phone's 51 columns today's two panes are usable (rows wrap to 2 lines); at 39 columns rows wrap to 3 lines.
+>> 3. F11 toggles split / full screen. macOS uses F11 for 'Show Desktop' by default and phone terminal keyboards often lack F-keys. Add a letter key as a second way?
+>
+> (click to expand)
+>
+> </summary>
+>
+>> **Left view** (1/3) <kbd>Single Select</kbd><br>
+>> Second commit: which view should open when you press ← on the worktrees / workspaces list (the level left of the main menu)?
+> - [ ] 1\. Repositories (Recommended)
+>   - _The natural parent in the drill-down: repository → worktrees → commits → … Lists recently opened repos and Paseo projects, plus 'open path…'. → switches to the chosen repo. Needs a small per-user state file, since today's recent list is stored per repo._
+>   - ```
+>     Repositories      │ Worktrees / workspaces
+>      • Gait    (open) │   mane   (main)  .
+>        DockerTgBot    │   greet  ↑0 ↓9   …
+>        base           │
+>        open path…     │
+>     ```
+> - [ ] 2\. Action menu
+>   - _All commands with a short description (rebase+ff, merge, base/base, fetch, pull, cleanup, abort). Acts on the selected worktree. Handy on the phone, where the key footer takes 5 of 21 lines._
+>   - ```
+>     Actions on greet  │ Worktrees / workspaces
+>      • rebase+ff      │   mane   (main)  .
+>        merge          │ • greet  ↑0 ↓9   …
+>        base/base      │
+>        fetch --all    │
+>        pull           │
+>        cleanup        │
+>     ```
+> - [ ] 3\. Backups & operations
+>   - _The safety net: bak/… backup tags with date, branch and commit, plus the unfinished operation (continue / abort). → on a tag drills into its commits._
+>   - ```
+>     Backups           │ Worktrees / workspaces
+>      ! rebase 3/4     │   mane   (main)  .
+>      • bak/275265e…   │   greet  ↑0 ↓9   …
+>        bak/3dfc80d…   │
+>     ```
+> - [ ] 4\. Remotes
+>   - _Remotes with their tracked branches and incoming/outgoing counts, fetch and pull from there. → on a remote branch drills into its commits._
+>   - ```text
+>     Remotes           │ Worktrees / workspaces
+>      • origin         │   mane   (main)  .
+>          mane   ↓3    │   greet  ↑0 ↓9   …
+>        base           │
+>          base   ↓12   │
+>     ```
+> - [x] 5\. _Notes:_
+>   - > Do **1. Repositories**, but implement the **2. Action menu** as overlay, as it would indeed be quite useful on mobile. Numbers 1-6 are quick hotkeys to the list elements, next to the existing hotkeys (e.g.  `r) rebase+ff`). A `o) remotes` menu for keeping **4. Remotes** idea around makes sense, too, but it would not be that cover flow, but a separate fullscreen navigation (so as usual `esc` brings you back).
+>
+>> **Breakpoint** (2/3) <kbd>Single Select</kbd><br>
+>> Below which terminal width should Gait switch to the single-pane view on its own? At your phone's 51 columns today's two panes are usable (rows wrap to 2 lines); at 39 columns rows wrap to 3 lines.
+> - [x] 1\. Below 40 (Recommended)
+>   - _Your suggestion. The phone keeps the split view; a diff pane there is about 26 columns wide._
+> - [ ] 2\. Below 50
+>   - _The phone (51) still splits, slightly more room before narrow windows get cramped._
+> - [ ] 3\. Below 60
+>   - _The phone (51) starts in single-pane view; F11 can still force the split._
+> - [ ] 4\. _Type something._
+>
+>> **F11 key** (3/3) <kbd>Single Select</kbd><br>
+>> F11 toggles split / full screen. macOS uses F11 for 'Show Desktop' by default and phone terminal keyboards often lack F-keys. Add a letter key as a second way?
+> - [ ] 1\. F11 and z (Recommended)
+>   - _`z` (zoom, as in tmux) does the same as F11; it is not bound to anything yet._
+> - [ ] 2\. F11 only
+>   - _Exactly as described; you would use fn+F11 or free the key in macOS._
+> - [x] 3\. _Type something:_
+>   - > F11 only, you can still usually use Enter/Esc to go into detail or back to the splits.
+>
+> </details>
+>
+
