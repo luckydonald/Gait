@@ -8,6 +8,8 @@ from gait.core.operation import OperationError
 from gait.core.shorten import shortest_path
 from gait.core.state import OperationState
 
+FAST_FORWARD_DESTINATION = "The fast-forward destination"
+
 
 class DirtyCheckout(OperationError):
     def __init__(self, repo: Repository, description: str) -> None:
@@ -80,7 +82,7 @@ async def fast_forward(repo: Repository, ref: str, old: str, new: str) -> None:
         await move_ref(repo, ref, old, new)
         return
     destination = await operation_checkout(repo, tree.path)
-    await require_clean(destination, "The fast-forward destination")
+    await require_clean(destination, FAST_FORWARD_DESTINATION)
     status = await destination.status()
     if status.head != old or status.branch != local_name(ref):
         raise OperationError("The destination checkout changed before the fast-forward.")
@@ -109,7 +111,7 @@ async def restore_destination(repo: Repository, state: OperationState) -> None:
         await move_ref(repo, state.destination_ref, state.result_head, state.destination_head)
     else:
         destination = await operation_checkout(repo, tree.path)
-        await require_clean(destination, "The fast-forward destination")
+        await require_clean(destination, FAST_FORWARD_DESTINATION)
         await destination.git.run("reset", "--keep", state.destination_head)
 
 

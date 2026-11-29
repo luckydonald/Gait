@@ -242,9 +242,11 @@ class Progress(BindingLabels, GaitScreen):
     def action_checkout_changes(self) -> None:
         if self.blocked_checkout:
             self.showed_checkout = True
-            self.gait.show_checkout_changes(self, self.blocked_checkout)
+            rebase_ff = self.operation.kind == "rebase" and self.operation.fast_forward_destination
+            retry = self.action_advance_conflict if rebase_ff else None
+            self.gait.show_checkout_changes(self, self.blocked_checkout, retry=retry)
 
-    def action_advance_conflict(self) -> None:
+    async def action_advance_conflict(self) -> None:
         if not self.running and (self.operation.phase == "conflict" or self.blocked_checkout):
             self.launch(resume=True)
 

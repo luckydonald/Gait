@@ -10,6 +10,7 @@ from gait.core.git.repo import Repository
 from gait.core.operation import OperationError, OperationPlan
 from gait.core.replay_apply import apply_step, commit_step
 from gait.core.replay_worktrees import (
+    FAST_FORWARD_DESTINATION,
     attach_or_remove,
     checkout_for,
     fast_forward,
@@ -55,7 +56,7 @@ class Sequencer:
                 destination = await checkout_for(self.repo, plan.destination.ref)
                 if destination is not None:
                     checkout = await operation_checkout(self.repo, destination.path)
-                    await require_clean(checkout, "The fast-forward destination")
+                    await require_clean(checkout, FAST_FORWARD_DESTINATION)
             backup_sha = plan.source.sha if plan.kind == "rebase" else plan.destination.sha
             backup = await create_backup_tag(self.repo, backup_sha)
             state = OperationState(

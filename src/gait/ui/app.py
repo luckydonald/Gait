@@ -26,7 +26,7 @@ from gait.core.fetch import FetchReport
 from gait.core.git.details import CommitDetails, commit_patch
 from gait.core.git.repo import Branch, Commit, Repository
 from gait.core.git.runner import CommandError
-from gait.core.replay_worktrees import DirtyCheckout, operation_checkout
+from gait.core.replay_worktrees import FAST_FORWARD_DESTINATION, DirtyCheckout, operation_checkout
 from gait.core.operation import OperationError, OperationPlan
 from gait.core.pull import (
     PullPreview, PullStrategy, compare_upstream, fast_forward_pull, overwrite_upstream, prepare_pull, pull_operation,
@@ -312,9 +312,13 @@ class GaitApp(App[None]):
                 lambda accepted: self.remote_fast_forward_confirmed(screen, preview, accepted),
             )
 
-    def show_checkout_changes(self, screen: GaitScreen, error: DirtyCheckout) -> None:
+    def show_checkout_changes(
+        self, screen: GaitScreen, error: DirtyCheckout, *, retry: Callable[[], Awaitable[None]] | None = None,
+    ) -> None:
         if self.screen is screen:
-            self.push_screen(CheckoutChanges(error.repo, error.description))
+            if error.description != FAST_FORWARD_DESTINATION:
+                retry = None
+            self.push_screen(CheckoutChanges(error.repo, error.description, retry=retry))
 
     async def remote_fast_forward_confirmed(self, screen: GaitScreen, preview: PullPreview, accepted: bool | None) -> None:
         if not accepted:
@@ -525,7 +529,12 @@ class GaitApp(App[None]):
         try:
             state = await Sequencer(self.view.repo).start(plan, edits)
         except DirtyCheckout as error:
-            self.show_checkout_changes(screen, error)
+            async def retry() -> None:
+                await self.start_operation(screen, plan, edits)
+
+            self.show_checkout_changes(
+                screen, error, retry=retry if plan.kind == "rebase" and plan.fast_forward_destination else None,
+            )
             return
         except (RuntimeError, OSError, CalledProcessError) as error:
             screen.reason(str(error))

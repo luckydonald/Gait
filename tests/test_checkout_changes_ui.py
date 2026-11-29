@@ -1,7 +1,9 @@
 """Worktree blockers open the affected checkout and keep the retry path available."""
 
+import asyncio
 from pathlib import Path
 
+import pytest
 from textual.pilot import Pilot
 from textual.widgets import Input
 
@@ -12,8 +14,10 @@ from gait.ui.app import GaitApp
 from gait.ui.dialogs.confirm import ConfirmDialog
 from gait.ui.screens.checkout_changes import CheckoutChanges, CheckoutDiff, StagedCommitDialog
 from gait.ui.screens.dashboard import Dashboard
+from gait.ui.screens.preview import OperationPreview
 from gait.ui.screens.progress import Progress
 from gait.ui.screens.result import OperationResult
+from gait.ui.widgets.chrome import KeyFooter
 from tests.fixtures.demo_repo import DemoRepo, commit, git
 from tests.test_fetch_pull import local_upstream
 from tests.test_navigation import current_screen
@@ -51,6 +55,7 @@ async def test_fast_forward_blocker_views_and_manages_destination_changes(stable
         assert isinstance(changes, CheckoutChanges)
         assert changes.repo.root == main.root
         assert changes.description == "The fast-forward destination"
+        assert "stash & retry" not in changes.query_one(KeyFooter).render().plain
         assert await main.resolve("HEAD") == stable_ui.main_tip
 
         select_file(changes, "bot/start.py")
@@ -133,3 +138,54 @@ async def test_finishing_replay_can_retry_after_restoring_destination(stable_ui:
         assert await feature.resolve("deploy4") == await feature.resolve("feature/polls")
         assert (await feature.log(limit=1))[0].subject == "Add a guide"
         assert await feature.resolve(f"bak/{tip}") == tip
+
+
+@pytest.mark.parametrize("already_started", [False, True])
+async def test_rebase_fast_forward_can_stash_and_retry(stable_ui: DemoRepo, already_started: bool) -> None:
+    main = await Repository.open(stable_ui.main)
+    feature = await Repository.open(stable_ui.feature)
+    git(stable_ui.feature, stable_ui.env, "reset", "--keep", stable_ui.main_tip)
+    commit(stable_ui.feature, stable_ui.env, "Add a guide", {"guide.md": "# Guide\n"})
+    if already_started:
+        branches = {item.name: item for item in await feature.branches()}
+        plan = await prepare_operation(feature, "rebase", branches["feature/polls"], branches["deploy4"])
+        await Sequencer(feature).start(plan)
+
+    tracked = main.root / "bot/start.py"
+    tracked.write_text("STAGED = True\n", encoding="utf-8")
+    await main.git.run("add", "--", "bot/start.py")
+    tracked.write_text("UNSTAGED = True\n", encoding="utf-8")
+    untracked = main.root / "local.txt"
+    untracked.write_text("Keep this\n", encoding="utf-8")
+
+    app = GaitApp(stable_ui.feature)
+    async with app.run_test(size=(100, 24)) as pilot:
+        if already_started:
+            await pilot.press("c")
+        else:
+            await pilot.press("r", "s")
+            assert isinstance(current_screen(app), OperationPreview)
+            await pilot.press("s")
+        async with asyncio.timeout(8):
+            while not isinstance(current_screen(app), CheckoutChanges):
+                await pilot.pause(0.05)
+        changes = current_screen(app)
+        assert isinstance(changes, CheckoutChanges)
+        assert "S) stash & retry" in changes.query_one(KeyFooter).render().plain
+        assert changes.repo.root == main.root
+        await pilot.press("S")
+        async with asyncio.timeout(8):
+            while not isinstance(current_screen(app), OperationResult):
+                await pilot.pause(0.05)
+        result = current_screen(app)
+        assert isinstance(result, OperationResult) and not result.failed
+
+    assert await main.resolve("HEAD") == await feature.resolve("HEAD")
+    assert (await main.log(limit=1))[0].subject == "Add a guide"
+    assert not (await main.status()).dirty
+    assert not untracked.exists()
+    assert (await main.git.text("stash", "list")).count("gait: rebase+ff destination") == 1
+    await main.git.run("stash", "apply", "--index")
+    assert await main.git.text("show", ":bot/start.py") == "STAGED = True\n"
+    assert tracked.read_text(encoding="utf-8") == "UNSTAGED = True\n"
+    assert untracked.read_text(encoding="utf-8") == "Keep this\n"
