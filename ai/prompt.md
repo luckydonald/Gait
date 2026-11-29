@@ -1340,3 +1340,18 @@ All 180 tests and 84 snapshots passed, including the separately run Paseo integr
 - Generally: the blue list selection highlight should not cover the dot, just the label itself.
 - Generally: color `↑3 ↓1` green and red, dimmed if `0`.
 
+› More commits:
+- In the _recent commits_ panel or separate view, commits already in main shall be dimmed.
+- When going through the `rebase+ff` flow, the page `The fast-forward destination has uncommitted changes` page should have an (auto)stash option.
+
+› <chat-history-summary>
+Chat history from a previous Paseo agent.
+Source agent: /compact
+Source directory: /Users/user/Documents/programming/Python/Gait
+
+[User] /compact
+[Assistant] Context compacted. The remote shortcuts and dirty-checkout viewer are committed as `eef6525` and `a1b9418`. The working tree is clean, and all 180 tests and 84 snapshots passed.
+</chat-history-summary>More commits:
+- In the _recent commits_ panel or separate view, commits already in main shall be dimmed.
+- When going through the `rebase+ff` flow, the page `The fast-forward destination has uncommitted changes` page should have an (auto)stash option.
+

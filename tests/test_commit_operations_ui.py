@@ -74,6 +74,9 @@ def test_commit_operations_snapshot(
             screen.listing.go(next(index for index, row in enumerate(screen.listing.rows) if row.key == merge.sha))
             await pilot.press("right")
             assert len(screen.children_by_merge[merge.sha]) == 1
+            child = screen.children_by_merge[merge.sha][0]
+            row = next(row for row in screen.listing.rows if row.key == child.sha)
+            assert any(span.style == "dim" for span in row.label.spans)
             return
         await app.show_recent(source)
         await pilot.pause()

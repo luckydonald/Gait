@@ -214,7 +214,7 @@ class GaitApp(App[None]):
 
     async def show_commits(self, ref: str, selected: str | None = None) -> None:
         commits = await self.view.repo.log(ref)
-        self.push_screen(CommitList(ref, commits, selected))
+        self.push_screen(CommitList(ref, commits, selected, in_main=await self.commits_in_main(commits)))
 
     async def show_checkout_commits(self, row: CheckoutRow, selected: str | None = None) -> None:
         if row.head is None:
@@ -277,6 +277,14 @@ class GaitApp(App[None]):
     def main_branch(self) -> Branch | None:
         ref = f"refs/heads/{self.view.main_branch}"
         return next((row.branch for row in self.view.rows if row.branch and row.branch.ref == ref), None)
+
+    async def commits_in_main(self, commits: list[Commit], *, tip: str | None = None) -> set[str]:
+        main = self.main_branch
+        if main is None:
+            return set()
+        if tip == main.sha:
+            return {commit.sha for commit in commits}
+        return await self.view.repo.commits_reachable_from(commits, main.sha)
 
     async def show_remote_fast_forward(self, screen: GaitScreen, remote: Branch) -> None:
         if self.active_operation or self.view.adopted:
@@ -397,12 +405,8 @@ class GaitApp(App[None]):
         repo = self.view.repo
         branch = Branch(branch.ref, await repo.resolve(branch.ref), branch.upstream)
         commits = await repo.read_log("-120", "--first-parent", branch.sha)
-        fork = ""
-        if branch.name != self.view.main_branch:
-            result = await repo.git.run("merge-base", branch.sha, self.view.main_branch, check=False)
-            if result.returncode == 0:
-                fork = result.text.strip()
-        screen = RecentCommits(branch, commits, fork)
+        in_main = await self.commits_in_main(commits, tip=branch.sha)
+        screen = RecentCommits(branch, commits, in_main)
         if replace:
             self.switch_screen(screen)  # pyright: ignore[reportUnknownMemberType]
         else:

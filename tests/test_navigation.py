@@ -85,15 +85,19 @@ async def test_dashboard_recent_commits_follow_selected_branch(stable_ui: DemoRe
         heading = dashboard.query_one("#dashboard-commit-heading", Static)
         commits = dashboard.query_one("#dashboard-commits", SelectList)
         assert commits.rows[0].key == stable_ui.main_tip
+        assert all(any(span.style == "dim" for span in row.label.spans) for row in commits.rows)
 
         await pilot.press("end")
         assert str(heading.content).strip() == "Recent commits on base/base"
         assert commits.rows[0].key == git(stable_ui.main, stable_ui.env, "rev-parse", "base/base")
+        assert not any(span.style == "dim" for span in commits.rows[0].label.spans)
+        assert any(span.style == "dim" for span in commits.rows[1].label.spans)
 
         await pilot.press("home", "down")
         assert str(heading.content).strip() == "Recent commits on feature/polls"
         assert commits.rows[0].key == stable_ui.branch_tip
         assert stable_ui.main_tip not in {row.key for row in commits.rows}
+        assert not any(span.style == "dim" for span in commits.rows[0].label.spans)
 
         await pilot.press("right", "down", "enter")
         history = current_screen(app)

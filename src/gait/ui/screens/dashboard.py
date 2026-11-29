@@ -43,13 +43,15 @@ def counts_text(row: CheckoutRow, main: str) -> str | Text:
     return "–"
 
 
-def commit_label(commit: Commit, *, full: bool = False) -> Text:
+def commit_label(commit: Commit, *, full: bool = False, dim: bool = False) -> Text:
     line = Text().append(commit.short, style=SHA)
     line.append(f"  {commit.date[5:]}")
     if full:
         line.append(f" {commit.authored_at[11:16]}  ")
         line.append_text(column(commit.author, 14))
     line.append(f"  {commit.subject}")
+    if dim:
+        line.stylize_before("dim")
     return line
 
 
@@ -163,12 +165,15 @@ class Dashboard(BindingLabels, ListScreen):
         checkout = self.selected_checkout
         heading = Text(" Recent commits")
         commits: list[Commit] = []
+        in_main: set[str] = set()
         error_message = ""
         if checkout and checkout.head:
             color = MAIN if checkout.name == view.main_branch else BRANCH
             heading.append(" on ").append(checkout.name, style=color)
             try:
                 commits = await view.repo.log(checkout.branch.ref if checkout.branch else checkout.head)
+                if commits:
+                    in_main = await self.gait.commits_in_main(commits, tip=commits[0].sha)
             except (CommandError, OSError) as error:
                 error_message = str(error)
         if view is not self.gait.view or checkout != self.selected_checkout:
@@ -178,7 +183,7 @@ class Dashboard(BindingLabels, ListScreen):
         self.query_one("#dashboard-commit-heading", Static).update(heading)
         listing = self.query_one("#dashboard-commits", SelectList)
         previous = listing.saved.selection
-        listing.set_rows([Row(commit.sha, commit_label(commit)) for commit in commits])
+        listing.set_rows([Row(commit.sha, commit_label(commit, dim=commit.sha in in_main)) for commit in commits])
         if listing.saved.selection != previous:
             listing.saved.scroll = 0
             listing.scroll_home(animate=False)

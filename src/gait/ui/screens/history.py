@@ -30,11 +30,14 @@ class CommitList(ListScreen):
         BACK,
     ]
 
-    def __init__(self, ref: str, commits: list[Commit], selected: str | None = None) -> None:
+    def __init__(
+        self, ref: str, commits: list[Commit], selected: str | None = None, *, in_main: set[str] | None = None,
+    ) -> None:
         super().__init__()
         self.ref = ref
         self.commits = commits
         self.initial_selection = selected
+        self.in_main = in_main or set()
 
     @property
     def saved(self) -> ScreenState:
@@ -58,7 +61,7 @@ class CommitList(ListScreen):
         self.saved.filter = query
         needle = query.casefold()
         self.listing.set_rows([
-            Row(commit.sha, commit_label(commit, full=True))
+            Row(commit.sha, commit_label(commit, full=True, dim=commit.sha in self.in_main))
             for commit in self.commits
             if needle in f"{commit.sha} {commit.author} {commit.subject}".casefold()
         ])

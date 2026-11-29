@@ -206,6 +206,19 @@ class Repository:
             raise
         return await self.read_log(f"-{limit}", sha)
 
+    async def commits_reachable_from(self, commits: list[Commit], tip: str) -> set[str]:
+        slots = asyncio.Semaphore(8)
+
+        async def is_ancestor(commit: Commit) -> bool:
+            async with slots:
+                result = await self.git.run("merge-base", "--is-ancestor", commit.sha, tip, check=False)
+            if result.returncode not in {0, 1}:
+                raise CommandError(result)
+            return result.returncode == 0
+
+        matches = await asyncio.gather(*(is_ancestor(commit) for commit in commits))
+        return {commit.sha for commit, match in zip(commits, matches, strict=True) if match}
+
     async def commits_between(self, base: str, tip: str, *, omit_merges: bool = False) -> list[Commit]:
         base_sha, tip_sha = await asyncio.gather(self.resolve(base), self.resolve(tip))
         args = ("--no-merges",) if omit_merges else ()

@@ -34,11 +34,11 @@ class RecentCommits(ListScreen):
         BACK,
     ]
 
-    def __init__(self, branch: Branch, commits: list[Commit], fork: str = "") -> None:
+    def __init__(self, branch: Branch, commits: list[Commit], in_main: set[str]) -> None:
         super().__init__()
         self.branch = branch
         self.commits = commits
-        self.fork = fork
+        self.in_main = in_main
         self.children_by_merge: dict[str, list[Commit]] = {}
         self.pushed: dict[str, tuple[str, ...]] = {}
 
@@ -87,29 +87,29 @@ class RecentCommits(ListScreen):
         self.query_one("#recent-title", Static).update(heading)
         rows: list[Row] = []
         needle = self.saved.filter.casefold()
-        past = False
+        main = self.gait.main_branch
+        show_divider = not needle and main is not None and self.branch.ref != main.ref
 
-        def row_for(commit: Commit, prefix: str = "", dim: bool = False) -> Row:
+        def row_for(commit: Commit, prefix: str = "", *, dim: bool = False) -> Row:
             chosen = commit.sha in self.saved.multi_select
             label = Text("[x] " if chosen else "[ ] ")
             label.append(prefix, style=BRANCH)
             label.append_text(commit_label(commit, full=True))
             if commit.sha in self.pushed:
                 label.append(" ⇡", style="dim")
-            if dim:
+            if dim or commit.sha in self.in_main:
                 label.stylize_before("dim")
             return Row(commit.sha, label)
 
         for commit in self.commits:
-            if self.fork and commit.sha == self.fork:
-                past = True
-                if not needle:
-                    rows.append(Row("fork", Text(f"── {self.gait.view.main_branch} (main) ──", style="dim"), False))
+            if show_divider and commit.sha in self.in_main:
+                rows.append(Row("fork", Text(f"── {self.gait.view.main_branch} (main) ──", style="dim"), False))
+                show_divider = False
             if needle and needle not in f"{commit.sha} {commit.subject} {commit.author}".casefold():
                 continue
             expanded = commit.sha in self.saved.expanded
             prefix = ("▾ " if expanded else "▸ ") if len(commit.parents) > 1 else ""
-            rows.append(row_for(commit, prefix, past or len(commit.parents) > 1))
+            rows.append(row_for(commit, prefix, dim=bool(prefix)))
             if expanded:
                 items = self.children_by_merge.get(commit.sha, [])
                 count = len(items) if f"more:{commit.sha}" in self.saved.expanded else 2
@@ -129,6 +129,7 @@ class RecentCommits(ListScreen):
                 if child.sha not in seen:
                     children.append(child)
                     seen.add(child.sha)
+        self.in_main.update(await self.gait.commits_in_main(children, tip=commit.sha))
         self.children_by_merge[commit.sha] = children
 
     async def action_expand(self, expand: bool) -> None:
