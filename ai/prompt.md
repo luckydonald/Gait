@@ -420,3 +420,6 @@ Server: srv_7-lEIHx6hO-F
 
 › Document your learnings, changes, decisions to a `ai/plans/004_….md` file, so a later agent can pick it up for building the real application.
 
+❯ Conversation compacted <kbd>manual</kbd>:
+> - [Result (`16578` chars, `16.3 KB`)](output/compact/001.428930ac-65d9-4d1a-bd79-0d71cb467fab/result.md)
+
