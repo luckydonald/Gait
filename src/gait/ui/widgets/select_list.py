@@ -47,17 +47,17 @@ class SelectList(VerticalScroll, can_focus=False):
     def redraw(self) -> None:
         if not self.is_mounted:
             return
-        width = self.scrollable_content_region.width or self.size.width
         content = Text(no_wrap=True, overflow="ellipsis")
         for index, row in enumerate(self.rows):
             if index:
                 content.append("\n")
             selected = row.key == self.saved.selection and self.active
             line = Text(" • " if selected else "   ")
+            start = len(line)
             line.append_text(row.label)
-            if selected:
-                line.pad_right(max(0, width - line.cell_len))
-                line.stylize_before("on #005f87")
+            end = len(line.plain.rstrip())
+            if selected and end > start:
+                line.stylize_before("on #005f87", start, end)
             content.append_text(line)
         self.query_one(Static).update(content)
 
@@ -70,7 +70,6 @@ class SelectList(VerticalScroll, can_focus=False):
         self.reveal_selection()
 
     def on_resize(self, event: events.Resize) -> None:
-        self.redraw()
         self.call_after_refresh(self.reveal_selection)
 
     def reveal_selection(self) -> None:
