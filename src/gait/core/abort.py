@@ -45,12 +45,22 @@ async def find_git_operation(repo: Repository) -> tuple[Path, GitOperation] | No
 async def abort_operation(repo: Repository) -> AbortReport:
     seq = Sequencer(repo)
     state = seq.store.load_operation()
-    if state is not None and state.phase != "completed":
+    if state is not None and state.phase != "completed" and not state.adopted:
         return AbortReport.from_state(await seq.abort())
     with seq.store.operation_lock():
         state = seq.store.load_operation()
-        if state is not None and state.phase != "completed":
+        if state is not None and state.phase != "completed" and not state.adopted:
             raise OperationError("A Gait operation started while checking Git state. Run abort again.")
+        if state is not None and state.adopted and state.phase != "completed":
+            path = state.worktree
+            checkout = await Repository.open(path)
+            if checkout.common_dir != repo.common_dir:
+                raise OperationError("The adopted checkout moved to a different repository.")
+            operation = await detect_operation(checkout)
+            if operation is not None:
+                await checkout.git.run(operation.kind, "--abort")
+            seq.store.clear_operation()
+            return AbortReport(state.kind, f"Git restored {path.name}")
         previous = await find_git_operation(repo)
         if previous is None:
             raise OperationError("There is no operation in progress.")

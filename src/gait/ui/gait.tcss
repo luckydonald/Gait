@@ -166,3 +166,20 @@ SelectList {
 .result-frame.success {
     border: solid #5faf5f;
 }
+
+#viewport {
+    height: 1fr;
+}
+
+#browser-filter, #source-search {
+    height: 3;
+}
+
+.hunk-picker {
+    width: 82;
+}
+
+#hunk-choice-preview {
+    height: auto;
+    max-height: 14;
+}

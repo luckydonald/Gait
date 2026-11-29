@@ -14,6 +14,7 @@ from gait.core.state import OperationKind, OperationPhase, OperationState
 from gait.ui.app import GaitApp
 from gait.ui.dialogs.confirm import ConfirmDialog
 from gait.ui.dialogs.picker import PickerDialog
+from gait.ui.screens.conflict import ConflictOverview
 from gait.ui.screens.dashboard import Dashboard
 from gait.ui.screens.preview import OperationPreview
 from gait.ui.screens.progress import Progress
@@ -52,7 +53,7 @@ async def test_setup_preview_stops_on_real_conflicts_and_aborts(stable_ui: DemoR
         await pilot.press("tab", "s")
         assert isinstance(app.screen, OperationPreview)
         await pilot.press("s")
-        assert isinstance(app.screen, Progress)
+        assert isinstance(app.screen, (Progress, ConflictOverview))
         state = await wait_for_phase(app, pilot, "conflict")
         assert state.index == 2
         await pilot.press("A")

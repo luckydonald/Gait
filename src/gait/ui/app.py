@@ -14,18 +14,28 @@ from textual.events import Event, Key
 from textual.widgets import Static
 
 from gait.core.abort import abort_operation
+from gait.core.adopt import adopt_operation, continue_adopted
+from gait.core.conflicts.models import Choice
+from gait.core.conflicts.review import Review, review_conflict
+from gait.core.conflicts.session import ConflictSession, stage_external_resolutions
 from gait.core.git.details import CommitDetails, commit_patch
 from gait.core.git.repo import Commit, Repository
 from gait.core.git.runner import CommandError
+from gait.core.replay_worktrees import operation_checkout
 from gait.core.operation import OperationError, OperationPlan
 from gait.core.sequencer import Sequencer
 from gait.core.shorten import shorten_branch
 from gait.core.state import CommitEdit, OperationState, StateStore, UiState
 from gait.ui.dialogs.confirm import ConfirmDialog
 from gait.ui.dialogs.help import HelpDialog
+from gait.ui.dialogs.whole_file import WholeFilePicker
 from gait.ui.screens.base import HELP, QUIT, GaitScreen
+from gait.ui.screens.browser import FileBrowser
+from gait.ui.screens.conflict import ConflictOverview
 from gait.ui.screens.dashboard import Dashboard
 from gait.ui.screens.history import CommitList, PatchView
+from gait.ui.screens.hunks import HunkView
+from gait.ui.screens.original import OriginalDiff
 from gait.ui.screens.preview import OperationPreview
 from gait.ui.screens.progress import Progress
 from gait.ui.screens.repository_view import CheckoutRow, RepositoryView, load_repository_view
@@ -139,7 +149,18 @@ class GaitApp(App[None]):
         elif name == "rebase" or name == "merge":
             await self.show_setup(name, row, screen)
         elif name == "resume" and self.active_operation is not None:
-            await self.show_progress(self.active_operation)
+            state = self.active_operation
+            if state.phase == "conflict":
+                await self.open_conflict(state)
+            else:
+                await self.show_progress(state)
+        elif name == "resume" and self.view.adopted is not None:
+            try:
+                state = await adopt_operation(self.view.repo, self.view.adopted[0])
+                self.operation = state
+                await self.open_conflict(state)
+            except (OSError, RuntimeError, ValueError) as error:
+                screen.reason(str(error))
         elif name == "abort" and (self.active_operation is not None or self.view.adopted is not None):
             self.confirm_abort(self.abort_confirmed)
         elif name in {"resume", "abort"} and self.view.adopted is None:
@@ -181,7 +202,7 @@ class GaitApp(App[None]):
     async def preview_message(self, screen: OperationPreview, selection: str) -> None:
         screen.reason("Message editing is unavailable.")
 
-    async def show_progress(self, state: OperationState) -> None:
+    async def show_progress(self, state: OperationState, *, replace: bool = False) -> None:
         repo = self.view.repo
         slots = asyncio.Semaphore(8)
 
@@ -190,7 +211,117 @@ class GaitApp(App[None]):
                 return (await repo.log(sha, 1))[0]
 
         commits = await asyncio.gather(*(read_commit(sha) for sha in state.commits))
-        self.push_screen(Progress(state, tuple(commits)))
+        screen = Progress(state, tuple(commits))
+        if replace:
+            self.switch_screen(screen)  # pyright: ignore[reportUnknownMemberType]
+        else:
+            self.push_screen(screen)
+
+    async def open_conflict(
+        self, state: OperationState, *, replace: bool = False, expected: GaitScreen | None = None,
+    ) -> bool:
+        try:
+            checkout = await operation_checkout(self.view.repo, state.worktree)
+            session = ConflictSession(checkout, state)
+            review, files = await asyncio.gather(review_conflict(session), session.files())
+        except (OSError, RuntimeError, ValueError) as error:
+            if expected is None or self.screen is expected:
+                self.show_operation_result(state, str(error), failed=True)
+            return False
+        if expected is not None and self.screen is not expected:
+            return False
+        screen = ConflictOverview(session, review, files)
+        if replace:
+            self.switch_screen(screen)  # pyright: ignore[reportUnknownMemberType]
+        else:
+            self.push_screen(screen)
+        return True
+
+    async def view_original(self, review: Review, session: ConflictSession | None, path: Path | None = None) -> None:
+        if path is None and not review.files:
+            if isinstance(self.screen, GaitScreen):
+                self.screen.reason("This commit has no changed files.")
+            return
+        if path is None:
+            path = review.files[0].path
+        patch = await review.patch(path)
+        self.push_screen(OriginalDiff(review, session, path, patch))
+
+    async def continue_conflict(self, screen: ConflictOverview) -> None:
+        session = screen.session
+        state = session.state
+        try:
+            with session.store.operation_lock():
+                session.refresh_state()
+                remaining = await stage_external_resolutions(session.repo)
+            if remaining:
+                await screen.refresh_files()
+                count = len(remaining)
+                if count == 1:
+                    screen.reason("1 unresolved file remains. Finish resolving before continuing.")
+                else:
+                    screen.reason(f"{count} unresolved files remain. Finish resolving before continuing.")
+                return
+            if state.adopted:
+                updated = await continue_adopted(self.view.repo, state)
+                self.operation = updated
+                if updated.phase == "conflict":
+                    await self.open_conflict(updated, replace=True)
+                else:
+                    self.show_operation_result(updated, "")
+            else:
+                await self.show_progress(state, replace=True)
+        except (OSError, RuntimeError, ValueError) as error:
+            screen.reason(str(error))
+
+    async def finish_resolving(self, accepted: bool | None) -> None:
+        if accepted:
+            while len(self.screen_stack) > 2 and not isinstance(self.screen, ConflictOverview):
+                await self.pop_screen()
+
+    async def whole_file(self, screen: GaitScreen, session: ConflictSession, path: Path) -> None:
+        file = await session.file(path)
+
+        async def apply(choice: Choice | None) -> None:
+            if choice is None:
+                return
+            if choice == "edited":
+                await self.edit_repository_file(screen, session.repo, path, session)
+                return
+
+            async def confirm(accepted: bool | None) -> None:
+                if not accepted:
+                    return
+                try:
+                    await session.take_file(path, choice, overwrite=file.externally_edited)
+                except (OSError, RuntimeError, ValueError) as error:
+                    screen.reason(str(error))
+                    return
+                if isinstance(screen, HunkView):
+                    await screen.reload_file()
+                elif isinstance(screen, FileBrowser):
+                    await screen.refresh_files()
+
+            if file.externally_edited or any(pick.choice == "edited" for pick in file.record.current.choices.values()):
+                self.push_screen(
+                    ConfirmDialog("Replace manual edits?", f"Taking this side will replace the edited contents of {path}.", "Replace", destructive=True),
+                    confirm,
+                )
+            else:
+                await confirm(True)
+
+        self.push_screen(WholeFilePicker(session.roles, file), apply)
+
+    async def edit_conflict_message(self, screen: ConflictOverview) -> None:
+        screen.reason("Message editing is unavailable.")
+
+    async def edit_conflict_hunk(self, screen: HunkView) -> None:
+        screen.reason("Hunk editing is unavailable.")
+
+    async def edit_repository_file(
+        self, screen: GaitScreen, repo: Repository, path: Path, session: ConflictSession | None,
+    ) -> None:
+        screen.reason("External editing is unavailable.")
 
     def show_operation_result(
         self, state: OperationState | None, message: str, *, failed: bool = False, aborted: bool = False,
@@ -203,13 +334,16 @@ class GaitApp(App[None]):
 
     def confirm_abort(self, callback: Callable[[bool | None], Awaitable[None]]) -> None:
         state = self.active_operation
-        if state is not None:
+        if state is not None and not state.adopted:
             kind = state.kind
             branch = state.branch if kind == "rebase" else state.destination
             tag = shorten_branch(state.backup, 17)
             message = f"{branch} will be restored from {tag}.\nManual resolutions so far will be lost."
-        elif self.view.adopted:
-            kind = self.view.adopted[1].kind
+        elif state is not None:
+            kind = state.kind
+            message = "Git will restore the checkout to its pre-operation state. Manual resolutions so far will be lost."
+        elif adopted := self.view.adopted:
+            kind = adopted[1].kind
             message = "Git will restore the checkout to its pre-operation state. Manual resolutions so far will be lost."
         else:
             return

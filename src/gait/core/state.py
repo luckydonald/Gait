@@ -10,6 +10,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from gait.core.conflicts.models import ResolutionRecord
 from gait.core.git.repo import Repository
 
 type OperationKind = Literal["rebase", "merge", "cherry-pick", "patch", "revert"]
@@ -33,6 +34,7 @@ class CommitEdit(BaseModel):
 
 class OperationState(BaseModel):
     kind: OperationKind
+    operation_id: str = ""
     worktree: Path
     branch: str
     destination: str
@@ -57,6 +59,7 @@ class OperationState(BaseModel):
     prompt_notes: dict[str, dict[str, int]] = Field(default_factory=dict)
     manual_conflicts: list[str] = Field(default_factory=list)
     last_error: str = ""
+    resolutions: dict[str, ResolutionRecord] = Field(default_factory=dict)
     version: Literal[1] = 1
 
 

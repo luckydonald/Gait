@@ -94,6 +94,12 @@ class BindingLabels:
     def binding_label(self, action: str, default: str) -> str:
         return default
 
+    def binding_display(self, action: str, default: str) -> str:
+        return default
+
+    def binding_tone(self, action: str) -> str:
+        return ""
+
 
 class KeyFooter(Static):
     def __init__(self) -> None:
@@ -109,7 +115,7 @@ class KeyFooter(Static):
         self.refresh(layout=True)
 
     def render(self) -> Text:
-        labels: list[tuple[str, str, bool]] = []
+        labels: list[tuple[str, str, bool, str]] = []
         seen: set[tuple[str, str]] = set()
         for item in self.screen.active_bindings.values():
             binding = item.binding
@@ -117,17 +123,20 @@ class KeyFooter(Static):
                 continue
             display = binding.key_display or binding.key
             description = binding.description
+            tone = ""
             if isinstance(item.node, BindingLabels):
+                display = item.node.binding_display(binding.action, display)
                 description = item.node.binding_label(binding.action, description)
+                tone = item.node.binding_tone(binding.action)
             pair = display, description
             if pair not in seen:
                 seen.add(pair)
-                labels.append((display, description, item.enabled))
+                labels.append((display, description, item.enabled, tone))
 
         footer = Text(" ", no_wrap=True, overflow="crop")
         column = 1
         width = self.size.width or self.screen.size.width or 100
-        for key, description, enabled in labels:
+        for key, description, enabled, tone in labels:
             size = cell_len(key) + cell_len(description) + 2
             if column > 1 and column + 3 + size > width:
                 footer.append("\n ")
@@ -135,7 +144,7 @@ class KeyFooter(Static):
             elif column > 1:
                 footer.append("   ")
                 column += 3
-            footer.append(f"{key})", style="reverse" if enabled else "dim")
-            footer.append(f" {description}", style="" if enabled else "dim")
+            footer.append(f"{key})", style="reverse" if enabled and tone != "dim" else "dim")
+            footer.append(f" {description}", style=tone if enabled else "dim")
             column += size
         return footer

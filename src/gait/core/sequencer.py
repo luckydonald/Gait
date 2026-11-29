@@ -58,7 +58,7 @@ class Sequencer:
             backup_sha = plan.source.sha if plan.kind == "rebase" else plan.destination.sha
             backup = await create_backup_tag(self.repo, backup_sha)
             state = OperationState(
-                kind=plan.kind, worktree=worktree, branch=plan.source.name, destination=plan.destination.name,
+                kind=plan.kind, operation_id=uuid4().hex, worktree=worktree, branch=plan.source.name, destination=plan.destination.name,
                 commits=[commit.sha for commit in plan.commits], mode=plan.mode, source_ref=plan.source.ref,
                 destination_ref=plan.destination.ref, source_head=plan.source.sha, destination_head=plan.destination.sha,
                 checkout_ref=checkout_ref, backup=backup, temporary=temporary, edits=edits or {},

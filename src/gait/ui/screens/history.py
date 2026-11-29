@@ -11,10 +11,12 @@ from textual.binding import Binding, BindingType
 from textual.containers import VerticalScroll
 from textual.widgets import Input, Static
 
+from gait.core.conflicts.review import Review
 from gait.core.git.details import CommitDetails, commit_details, commit_patch
-from gait.core.git.repo import Commit
+from gait.core.git.repo import Commit, Repository
 from gait.core.state import ScreenState
 from gait.ui.screens.base import BACK, GaitScreen, ListScreen
+from gait.ui.screens.browser import FileBrowser
 from gait.ui.screens.dashboard import column, commit_label
 from gait.ui.theme import MAIN, SHA
 from gait.ui.widgets.select_list import Row, SelectList
@@ -127,38 +129,17 @@ class CommitReview(GaitScreen):
             yield Static(text)
 
     def action_files(self) -> None:
-        self.gait.push_screen(CommitFiles(self.details))
+        self.gait.push_screen(CommitFiles(self.gait.view.repo, self.details))
 
     async def action_diff(self) -> None:
         await self.gait.show_patch(self.details)
 
 
-class CommitFiles(ListScreen):
+class CommitFiles(FileBrowser):
     screen_id = "S08-commit"
-    BINDINGS: ClassVar[list[BindingType]] = [
-        Binding("enter", "open", "open in diff viewer", key_display="⏎"),
-        BACK,
-    ]
 
-    def __init__(self, details: CommitDetails) -> None:
-        super().__init__()
-        self.details = details
-
-    def contents(self) -> ComposeResult:
-        yield Static(f" [commit {self.details.commit.short}]  main checkout\n", markup=False)
-        yield SelectList(self.saved, id="commit-files")
-
-    def on_mount(self) -> None:
-        rows: list[Row] = []
-        for file in self.details.files:
-            text = column(file.path.as_posix(), 34)
-            text.append(file.summary)
-            rows.append(Row(file.path.as_posix(), text))
-        self.listing.set_rows(rows)
-
-    async def action_open(self) -> None:
-        if self.listing.selected:
-            await self.gait.show_patch(self.details, Path(self.listing.selected.key))
+    def __init__(self, repo: Repository, details: CommitDetails) -> None:
+        super().__init__(Review(repo, details.commit.sha, details.files, details=details))
 
 
 class PatchView(GaitScreen):

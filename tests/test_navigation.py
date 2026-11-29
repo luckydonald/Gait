@@ -5,6 +5,7 @@ from subprocess import CalledProcessError
 
 import pytest
 from textual.pilot import Pilot
+from textual.screen import Screen
 from textual.widgets import Static
 
 from gait.core.git.repo import Repository
@@ -20,6 +21,9 @@ from gait.ui.widgets.chrome import KeyFooter, ReasonBanner
 from tests.fixtures.demo_repo import DemoRepo, git
 from tests.test_skeleton import SnapCompare
 
+
+def current_screen(app: GaitApp) -> Screen[object]:
+    return app.screen
 
 @pytest.fixture
 def stable_ui(isolated_demo: DemoRepo, monkeypatch: pytest.MonkeyPatch) -> DemoRepo:
@@ -56,8 +60,9 @@ async def test_dashboard_history_and_restore(stable_ui: DemoRepo) -> None:
         assert app.screen is dashboard
         assert dashboard.saved.pane == "right"
         await pilot.press("w", "down")
-        assert isinstance(app.screen, Worktrees)
-        assert app.screen.chosen and app.screen.chosen.name == "feature/polls"
+        worktrees = current_screen(app)
+        assert isinstance(worktrees, Worktrees)
+        assert worktrees.chosen and worktrees.chosen.name == "feature/polls"
         await pilot.press("q")
     restarted = GaitApp(stable_ui.main)
     async with restarted.run_test(size=(100, 30)) as pilot:

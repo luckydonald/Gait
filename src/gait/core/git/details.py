@@ -34,12 +34,16 @@ async def commit_details(repo: Repository, commit: Commit) -> CommitDetails:
             "show", "--format=", "--numstat", "-z", "--no-renames", "--diff-merges=first-parent", commit.sha, "--"
         ),
     )
+    return CommitDetails(commit, body.rstrip("\n"), parse_numstat(changes))
+
+
+def parse_numstat(changes: str) -> tuple[FileChange, ...]:
     files: list[FileChange] = []
     for record in changes.split("\0"):
         if record:
             added, removed, path = record.split("\t", 2)
             files.append(FileChange(Path(path), None if added == "-" else int(added), None if removed == "-" else int(removed)))
-    return CommitDetails(commit, body.rstrip("\n"), tuple(files))
+    return tuple(files)
 
 
 async def commit_patch(repo: Repository, sha: str, path: Path | None = None) -> str:

@@ -31,7 +31,7 @@ class OperationResult(BindingLabels, GaitScreen):
         self.aborted = aborted
 
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
-        if action in {"cleanup", "push_result"} and (self.failed or self.aborted):
+        if action in {"cleanup", "push_result"} and (self.failed or self.aborted or (self.operation and self.operation.adopted)):
             return False
         return True
 
@@ -60,6 +60,9 @@ class OperationResult(BindingLabels, GaitScreen):
         state = self.operation
         assert state is not None
         text = Text()
+        if state.adopted:
+            text.append(f" ✓ Git {state.kind} completed at {state.result_head[:8]}")
+            return text
         if state.kind == "rebase":
             count = len(state.commits)
             text.append(f" ✓ {state.branch} rebased onto {state.destination} ({count} {'commit' if count == 1 else 'commits'})\n")

@@ -46,6 +46,7 @@ class Progress(BindingLabels, GaitScreen):
         self.leave_after_pause = False
         self.open_conflicts: tuple[Path, ...] = ()
         self.failure = ""
+        self.routed_conflict = False
 
     @property
     def viewport(self) -> VerticalScroll:
@@ -115,6 +116,12 @@ class Progress(BindingLabels, GaitScreen):
             self.gait.leave_for_continue()
         elif self.leave_after_pause and state.phase in {"paused", "conflict"}:
             self.gait.leave_for_continue()
+        elif state.phase == "conflict" and not self.routed_conflict:
+            self.routed_conflict = True
+            self.gait.run_worker(self.route_conflict(), group="routing", exclusive=True)
+
+    async def route_conflict(self) -> None:
+        self.routed_conflict = await self.gait.open_conflict(self.operation, replace=True, expected=self)
 
     def record(self, state: OperationState) -> None:
         self.operation = state
@@ -178,6 +185,8 @@ class Progress(BindingLabels, GaitScreen):
             text.append(f"   {path} auto-merged, {appended} lines appended", style=f"dim {PASEO}")
 
     def scroll_checkpoint(self) -> None:
+        if self.gait.screen is not self or not self.query("#progress-scroll"):
+            return
         row = self.operation.index + 1
         height = self.viewport.scrollable_content_region.height
         self.viewport.scroll_to(y=max(0, row - height + 2), animate=False, immediate=True)
