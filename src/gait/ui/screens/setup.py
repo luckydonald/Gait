@@ -37,7 +37,7 @@ class OperationSetup(BindingLabels, ListScreen):
 
     def __init__(
         self, kind: SetupKind, source: Branch, destination: Branch, *,
-        fast_forward_destination: bool = True,
+        fast_forward_destination: bool = True, fixed_branches: bool = False,
     ) -> None:
         super().__init__()
         self.kind: SetupKind = kind
@@ -45,6 +45,7 @@ class OperationSetup(BindingLabels, ListScreen):
         self.destination = destination
         self.mode: ConflictMode = "direct"
         self.fast_forward_destination = fast_forward_destination
+        self.fixed_branches = fixed_branches
         self.plan: OperationPlan | None = None
 
     def contents(self) -> ComposeResult:
@@ -74,17 +75,21 @@ class OperationSetup(BindingLabels, ListScreen):
             return default
         return {"source": "change branch", "destination": "change main"}.get(self.saved.selection or "", self.kind)
 
+    def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
+        return not (self.fixed_branches and action == "switch_kind")
+
     async def update_preview(self) -> None:
         view = self.gait.view
         self.query_one("#setup-heading", Static).update(
             " Rebase + fast-forward\n" if self.kind == "rebase" and self.fast_forward_destination else f" {self.kind.capitalize()}\n"
         )
         is_main = view.main_branch == self.destination.name
+        source_label = "Branch to rebase " if self.fixed_branches and self.kind == "rebase" else "Branch to merge  "
         rows = [
-            Row("source", Text("Branch to merge  ").append(f"{self.source.name} (branch)", style=BRANCH)),
+            Row("source", Text(source_label).append(f"{self.source.name} (branch)", style=BRANCH), not self.fixed_branches),
             Row("destination", Text("Main branch      " if is_main else "Destination      ").append(
                 f"{self.destination.name} ({'main' if is_main else 'destination'})", style=MAIN,
-            )),
+            ), not self.fixed_branches),
             Row("tip", Text("Target tip       ").append(self.destination.name, style=MAIN)
                 .append(" @ ").append(self.destination.sha[:7], style=SHA), False),
         ]
@@ -141,7 +146,7 @@ class OperationSetup(BindingLabels, ListScreen):
         text.append("\n    ai/prompt.md auto-resolves", style=PASEO)
         if self.kind == "rebase" and self.fast_forward_destination:
             text.append("\n 3  Fast-forward main (ff-only)\n 4  Cleanup, one action at a time")
-        else:
+        elif self.fast_forward_destination:
             text.append("\n 3  Cleanup, one action at a time")
         return text
 

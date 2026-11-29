@@ -16,6 +16,7 @@ from textual.widgets import Static
 
 from gait.core.abort import abort_operation
 from gait.core.adopt import adopt_operation
+from gait.core.base_update import BaseDirection, inspect_base
 from gait.core.cleanup import prepare_cleanup
 from gait.core.conflicts.models import Choice
 from gait.core.conflicts.review import Review, review_conflict
@@ -37,6 +38,7 @@ from gait.core.shorten import shorten_branch
 from gait.core.state import CommitEdit, OperationState, StateStore, UiState, atomic_write
 from gait.output.continue_text import handoff
 from gait.ui import editing
+from gait.ui.dialogs.base_direction import BaseDirectionDialog
 from gait.ui.dialogs.cherry import CherryDialog, CherryRequest
 from gait.ui.dialogs.confirm import ConfirmDialog
 from gait.ui.dialogs.help import HelpDialog
@@ -240,6 +242,8 @@ class GaitApp(App[None]):
                 await self.choose_cherry(screen, branch, tuple(commits), cross_repo=False)
         elif name == "rebase" or name == "merge":
             await self.show_setup(name, row, screen)
+        elif name == "base":
+            await self.show_base(screen)
         elif name == "fetch":
             self.push_screen(FetchScreen())
         elif name == "pull":
@@ -399,6 +403,23 @@ class GaitApp(App[None]):
             screen.reason("There is no other branch to replay.")
             return
         self.push_screen(OperationSetup(kind, chosen, destination))
+
+    async def show_base(self, screen: GaitScreen) -> None:
+        if self.active_operation or self.view.adopted:
+            screen.reason("Finish or abort the current operation first.")
+            return
+        try:
+            history = await inspect_base(self.view.repo)
+        except (OSError, RuntimeError, ValueError) as error:
+            screen.reason(str(error))
+            return
+
+        def setup(direction: BaseDirection | None) -> None:
+            if direction:
+                source, destination = (history.shared, history.local) if direction == "merge" else (history.local, history.shared)
+                self.push_screen(OperationSetup(direction, source, destination, fast_forward_destination=False, fixed_branches=True))
+
+        self.push_screen(BaseDirectionDialog(history), setup)
 
     async def start_operation(
         self, screen: GaitScreen, plan: OperationPlan, edits: dict[str, CommitEdit],
