@@ -426,3 +426,5 @@ Server: srv_7-lEIHx6hO-F
 ❯ Plan the TUI application.
 Read [@`ai/prompt.md`](./prompt.md) and all files mentioned there; all the `ai/plans/*.md`, and use the HTML file for comparison.
 
+❯ And [@`ai/initial.md`](./initial.md) of cause.
+
