@@ -40,7 +40,7 @@ class Worktrees(ListScreen):
             yield Static(" Paseo workspace data is unavailable", classes="dim")
 
     def fields(
-        self, branch: str, path: str, counts: str, state: str, workspace: str, agents: str,
+        self, branch: str, path: str, counts: str | Text, state: str, workspace: str, agents: str,
         *, main: bool = False, dirty: bool = False, remote: bool = False, running: bool = False,
     ) -> Text:
         result = column(branch, 18, MAIN if main else BRANCH)

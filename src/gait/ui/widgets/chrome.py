@@ -1,6 +1,6 @@
 """Shared Gait title, keyboard footer and transient reason banner."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from rich.cells import cell_len
@@ -19,7 +19,7 @@ class TitleContext:
     checkout: str = ""
     branch: str = ""
     role: str = ""
-    counts: str = ""
+    counts: Text = field(default_factory=Text)
     paseo: str = ""
     operation: str = ""
 
@@ -33,14 +33,14 @@ class TitleContext:
         operation = self.operation
 
         def total_width() -> int:
-            return 5 + sum(cell_width(value) + 2 for value in (repo, checkout, branch, counts, paseo, operation) if value)
+            return 5 + sum(cell_width(str(value)) + 2 for value in (repo, checkout, branch, counts, paseo, operation) if value)
 
         if total_width() > width:
             paseo = ""
         if total_width() > width and checkout:
             checkout = shorten_worktree(checkout, max(8, cell_width(checkout) - total_width() + width))
         if total_width() > width:
-            counts = ""
+            counts = Text()
         if total_width() > width:
             tail = "/".join(path.parts[-2:])
             repo = f"~/…/{tail}" if repo.startswith("~/") else f"…/{tail}"
@@ -51,14 +51,16 @@ class TitleContext:
             repo = take_cells(repo, max(0, cell_width(repo) - total_width() + width - 1)) + "…"
 
         title = Text(" Gait", style="bold", no_wrap=True, overflow="ellipsis")
-        for value, style in (
-            (repo, "not bold"), (checkout, "bold"),
-            (branch, f"not bold {MAIN if self.role in {'main', 'destination'} else BRANCH}"),
-            (counts, "not bold"), (operation, f"bold black on {OPERATION}"), (paseo, f"not bold {PASEO}"),
+        for part in (
+            Text(repo, style="not bold"),
+            Text(checkout, style="bold"),
+            Text(branch, style=f"not bold {MAIN if self.role in {'main', 'destination'} else BRANCH}"),
+            Text(style="not bold").append_text(counts),
+            Text(operation, style=f"bold black on {OPERATION}"),
+            Text(paseo, style=f"not bold {PASEO}"),
         ):
-            if value:
-                title.append("  ")
-                title.append(value, style=style)
+            if part:
+                title.append("  ").append_text(part)
         return title
 
 

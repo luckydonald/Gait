@@ -74,7 +74,7 @@ class FetchScreen(ListScreen):
 
     def on_mount(self) -> None:
         chrome = self.query_one(TitleBar)
-        chrome.title_context = replace(chrome.title_context, operation="FETCH", branch="", role="", counts="")
+        chrome.title_context = replace(chrome.title_context, operation="FETCH", branch="", role="", counts=Text())
         chrome.refresh()
         self.run_worker(self.fetch(), group="fetch", exclusive=True)
 
@@ -138,7 +138,7 @@ class FetchChanges(ListScreen):
 
     def on_mount(self) -> None:
         chrome = self.query_one(TitleBar)
-        chrome.title_context = replace(chrome.title_context, operation="FETCH", branch="", role="", counts="")
+        chrome.title_context = replace(chrome.title_context, operation="FETCH", branch="", role="", counts=Text())
         chrome.refresh()
         self.listing.set_rows([
             Row(branch.ref, Text(f"{branch.name:<20}", style=MAIN if branch.before else BRANCH).append_text(change_label(branch, full=True)))

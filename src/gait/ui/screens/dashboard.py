@@ -14,21 +14,30 @@ from gait.core.git.runner import CommandError
 from gait.core.shorten import cell_width, shorten_branch, shortest_path, take_cells
 from gait.ui.screens.base import ListScreen
 from gait.ui.screens.repository_view import CheckoutRow
-from gait.ui.theme import BRANCH, DANGER, MAIN, SHA
+from gait.ui.theme import BRANCH, DANGER, MAIN, SHA, ahead_behind_text
 from gait.ui.widgets.chrome import BindingLabels
 from gait.ui.widgets.select_list import Row, SelectList
 
 
-def column(text: str, width: int, style: str = "") -> Text:
-    clipped = text if cell_width(text) <= width else take_cells(text, width - 1) + "…"
-    return Text().append(clipped + " " * (width - cell_width(clipped)), style=style)
+def column(text: str | Text, width: int, style: str = "") -> Text:
+    if isinstance(text, str):
+        clipped = text if cell_width(text) <= width else take_cells(text, width - 1) + "…"
+        return Text().append(clipped + " " * (width - cell_width(clipped)), style=style)
+    result = Text(style=style)
+    if cell_width(text.plain) > width:
+        clipped = take_cells(text.plain, width - 1)
+        result.append_text(text[:len(clipped)]).append("…")
+    else:
+        result.append_text(text)
+    result.pad_right(max(0, width - cell_width(result.plain)))
+    return result
 
 
-def counts_text(row: CheckoutRow, main: str) -> str:
+def counts_text(row: CheckoutRow, main: str) -> str | Text:
     if row.name == main:
         return "(main)"
     if row.counts:
-        return f"↑{row.counts.ahead} ↓{row.counts.behind}"
+        return ahead_behind_text(row.counts)
     if row.branch and row.branch.remote:
         return "remote"
     return "–"

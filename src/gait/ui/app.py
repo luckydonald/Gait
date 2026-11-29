@@ -66,6 +66,7 @@ from gait.ui.screens.rename import RenameReview
 from gait.ui.screens.repository_view import CheckoutRow, RepositoryView, load_repository_view
 from gait.ui.screens.result import OperationResult
 from gait.ui.screens.setup import OperationSetup, SetupKind
+from gait.ui.theme import ahead_behind_text
 from gait.ui.widgets.chrome import KeyFooter, TitleBar, TitleContext
 
 
@@ -110,9 +111,9 @@ class GaitApp(App[None]):
         checkout = "⌂ main checkout" if root == view.primary else f"⌂ worktree {root.name}"
         branch = status.branch or (status.head[:8] if status.head else "HEAD")
         role = "main" if branch == view.main_branch else "branch"
-        counts = ""
+        counts = Text()
         if status.counts and status.upstream:
-            counts = f"↑{status.counts.ahead} ↓{status.counts.behind} {status.upstream.split('/')[0]}"
+            counts = ahead_behind_text(status.counts).append(" " + status.upstream.split("/")[0])
         space = view.overview.workspace_at(root) if view.overview else None
         paseo = f"paseo {space.title} ✓" if space else ("paseo ✓" if view.paseo else "")
         operation = self.active_operation
