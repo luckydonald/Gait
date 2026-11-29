@@ -19,6 +19,7 @@ class CleanupScreen(BindingLabels, GaitScreen):
     screen_id = "S25"
     BINDINGS: ClassVar[list[BindingType]] = [
         Binding("enter,y", "confirm_step", "confirm", key_display="⏎/y"),
+        Binding("a", "auto_all", "auto all"),
         Binding("n", "skip", "skip"),
         Binding("q,escape", "stop", "stop cleanup", key_display="q/esc"),
     ]
@@ -47,8 +48,10 @@ class CleanupScreen(BindingLabels, GaitScreen):
         return default
 
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
-        if self.running and action in {"confirm_step", "skip", "stop"}:
+        if self.running and action in {"confirm_step", "auto_all", "skip", "stop"}:
             return None
+        if action == "auto_all" and self.index == len(self.completed):
+            return False
         return True
 
     def show_next(self) -> None:
@@ -80,37 +83,48 @@ class CleanupScreen(BindingLabels, GaitScreen):
             return
         self.start()
 
-    def start(self, *, force: bool = False) -> None:
+    def action_auto_all(self) -> None:
+        self.start(auto=True)
+
+    def start(self, *, auto: bool = False, force: bool = False) -> None:
         self.clear_reason()
         self.running = True
         self.show_next()
-        self.run_worker(self.run_step(force=force), group="cleanup")
+        self.run_worker(self.run_steps(auto=auto, force=force), group="cleanup")
 
-    async def run_step(self, *, force: bool) -> None:
-        step = self.cleanup.steps[self.index]
+    async def run_steps(self, *, auto: bool, force: bool) -> None:
         try:
-            if not force and self.cleanup.may_remove_checkout(step.action):
-                self.dirty = tuple(str(path) for path in await self.cleanup.dirty_paths())
-                if self.dirty:
-                    message = "The worktree contains uncommitted paths. Removing it will delete them.\n\n" + "\n".join(self.dirty)
-                    self.gait.push_screen(
-                        ConfirmDialog("Remove dirty worktree?", message, "Remove", destructive=True),
-                        self.confirm_dirty,
-                    )
+            while self.index < len(self.completed):
+                if not await self.run_step(auto=auto, force=force):
                     return
-            applied = await self.cleanup.perform(step.action, force=force)
-            self.completed[self.index] = "done" if applied else "skipped"
-            if step.action == "remove state" and applied:
-                self.gait.operation = None
+                if not auto:
+                    return
+                force = False
+                self.show_next()
         except (OSError, RuntimeError, ValueError, TimeoutError) as error:
             self.reason(str(error))
         finally:
             self.running = False
             self.show_next()
 
-    def confirm_dirty(self, accepted: bool | None) -> None:
-        if accepted:
-            self.start(force=True)
+    async def run_step(self, *, auto: bool, force: bool) -> bool:
+        step = self.cleanup.steps[self.index]
+        if not force and self.cleanup.may_remove_checkout(step.action):
+            self.dirty = tuple(str(path) for path in await self.cleanup.dirty_paths())
+            if self.dirty:
+                message = "The worktree contains uncommitted paths. Removing it will delete them.\n\n" + "\n".join(self.dirty)
+
+                def confirm_dirty(accepted: bool | None) -> None:
+                    if accepted:
+                        self.start(auto=auto, force=True)
+
+                self.gait.push_screen(ConfirmDialog("Remove dirty worktree?", message, "Remove", destructive=True), confirm_dirty)
+                return False
+        applied = await self.cleanup.perform(step.action, force=force)
+        self.completed[self.index] = "done" if applied else "skipped"
+        if step.action == "remove state" and applied:
+            self.gait.operation = None
+        return True
 
     def action_skip(self) -> None:
         if self.index < len(self.completed):

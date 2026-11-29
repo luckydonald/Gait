@@ -137,6 +137,28 @@ async def test_cleanup_highlights_the_running_step(stable_ui: DemoRepo, monkeypa
         assert screen.completed[1] == "done"
 
 
+async def test_auto_cleanup_waits_for_dirty_confirmation(stable_ui: DemoRepo) -> None:
+    repo = await complete(stable_ui)
+    (stable_ui.feature / "unsaved").touch()
+    app = GaitApp(stable_ui.main, cleanup_branch="feature/polls")
+    async with app.run_test(size=(100, 30)) as pilot:
+        await pilot.pause()
+        screen = current_screen(app)
+        assert isinstance(screen, CleanupScreen)
+        await pilot.press("a")
+        assert isinstance(current_screen(app), ConfirmDialog)
+        await pilot.press("enter")
+        assert screen.completed == ["skipped", "", "", ""]
+        assert StateStore(repo).operation_path.exists()
+        assert stable_ui.feature.exists()
+        await pilot.press("a", "left", "enter")
+        await app.workers.wait_for_complete()
+        assert screen.completed == ["skipped", "done", "done", "done"]
+        assert not stable_ui.feature.exists()
+        assert "feature/polls" not in {branch.name for branch in await repo.branches()}
+        assert not StateStore(repo).operation_path.exists()
+
+
 def test_cleanup_snapshot(stable_ui: DemoRepo, monkeypatch: pytest.MonkeyPatch, snap_compare: SnapCompare) -> None:
     install_mock_paseo(stable_ui, monkeypatch)
     app = GaitApp(stable_ui.main)
