@@ -17,6 +17,7 @@ from gait.core.git.runner import CommandError
 from gait.core.repositories import read_repository_history, repository_paths, resolved_path
 from gait.core.shorten import shorten_branch, shortest_path
 from gait.core.state import ScreenState
+from gait.ui.dialogs.actions import ActionEntry, ActionMenu
 from gait.ui.dialogs.path_picker import PathPicker
 from gait.ui.screens.base import ListScreen
 from gait.ui.screens.history import CommitFiles, CommitList, CommitReview, PatchView
@@ -28,6 +29,7 @@ from gait.ui.widgets.drill_panes import DrillFilesPane, DrillTextPane
 from gait.ui.widgets.select_list import Row, SelectList
 
 CHECKOUT_ACTIONS = {"rebase", "merge", "base", "log", "fetch", "pull"}
+CHECKOUT_BINDINGS = {f"command({name!r})" for name in CHECKOUT_ACTIONS} | {"worktrees", "fast_forward_or_fetch"}
 OPEN_REPOSITORY_PATH = "open-path"
 REPOSITORY_PREVIEW = "repository-preview"
 
@@ -67,6 +69,7 @@ class Dashboard(BindingLabels, ListScreen):
         Binding("f", "fast_forward_or_fetch", "fetch --all"),
         Binding("F", "command('fetch')", "fetch --all", key_display="F"),
         Binding("p", "command('pull')", "pull"),
+        Binding("a", "actions", "actions"),
         Binding("left", "drill(-1)", "navigate panes", key_display="←→"),
         Binding("right", "drill(1)", "navigate panes", key_display="←→"),
         Binding("shift+tab,escape", "drill(-1)", show=False),
@@ -211,6 +214,9 @@ class Dashboard(BindingLabels, ListScreen):
     def binding_label(self, action: str, default: str) -> str:
         if action.startswith("move(") and self.text_pane:
             return "scroll"
+        size = self.gait.size
+        if action in CHECKOUT_BINDINGS and (size.width < 60 or size.height < 25):
+            return ""
         if action == "command('fetch')":
             return default if self.remote_selected else ""
         if self.remote_selected:
@@ -229,6 +235,8 @@ class Dashboard(BindingLabels, ListScreen):
             return 1 <= self.focus_level <= 2 and (parameters != ("rebase",) or not self.remote_selected)
         if action in {"worktrees", "fast_forward_or_fetch"}:
             return 1 <= self.focus_level <= 2
+        if action == "actions":
+            return self.focus_level > 0
         if action == "single_pane":
             return self.focus_level > 0 and not self.gait.single_pane
         if action == "whole_diff":
@@ -659,6 +667,25 @@ class Dashboard(BindingLabels, ListScreen):
 
     def action_worktrees(self) -> None:
         self.open_worktrees()
+
+    def action_actions(self) -> None:
+        checkout = self.selected_checkout
+        dialog = ActionMenu(
+            checkout, self.gait.view.main_branch,
+            operation_in_progress=self.gait.active_operation is not None or self.gait.view.adopted is not None,
+        )
+
+        async def selected(entry: ActionEntry | None) -> None:
+            if entry is None:
+                return
+            if entry.unavailable:
+                self.reason(entry.unavailable)
+            elif entry.action == "worktrees":
+                self.action_worktrees()
+            else:
+                await self.gait.dashboard_action(entry.action, checkout, screen=self)
+
+        self.gait.push_screen(dialog, selected)
 
     async def action_whole_diff(self) -> None:
         if self.details:

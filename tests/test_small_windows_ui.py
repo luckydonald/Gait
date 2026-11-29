@@ -10,11 +10,13 @@ from textual.widgets import Static
 from gait.core.git.repo import Repository
 from gait.core.state import OperationState
 from gait.ui.app import GaitApp
+from gait.ui.dialogs.actions import ActionMenu
 from gait.ui.dialogs.base_direction import BaseDirectionDialog
 from gait.ui.dialogs.cherry import CherryDialog
 from gait.ui.dialogs.path_picker import PathPicker
 from gait.ui.dialogs.resume import ResumeDialog
 from gait.ui.screens.worktrees import Worktrees
+from gait.ui.widgets.chrome import KeyFooter
 from gait.ui.widgets.fitted_pane import FittedPane
 from gait.ui.widgets.select_list import SelectList
 from tests.fixtures.demo_repo import DemoRepo, git
@@ -199,3 +201,30 @@ async def test_base_direction_keeps_both_choices_visible(stable_ui: DemoRepo) ->
             assert listing.selected is not None and listing.selected.key == choice
             assert_selected_row_visible(listing)
             await pilot.press("down")
+
+
+@pytest.mark.parametrize("size", [(39, 21), (39, 12), (100, 12)])
+async def test_action_menu_keeps_choices_and_footer_visible(stable_ui: DemoRepo, size: tuple[int, int]) -> None:
+    app = GaitApp(stable_ui.main)
+    async with app.run_test(size=size) as pilot:
+        if size == (39, 12):
+            app.operation = OperationState(
+                kind="rebase", worktree=stable_ui.feature, branch="feature/polls", destination="deploy4", phase="paused",
+            )
+        await pilot.press("end", "a")
+        dialog = app.screen
+        assert isinstance(dialog, ActionMenu)
+        footer = dialog.query_one(KeyFooter)
+        assert_inside(footer.region, dialog.content_region)
+        assert "esc/a) close" in footer.render().plain
+        for index in range(len(dialog.listing.rows)):
+            assert dialog.listing.selected_index == index
+            assert_selected_row_visible(dialog.listing)
+            assert dialog.listing.region.bottom <= footer.region.y
+            await pilot.press("down")
+        if app.active_operation:
+            assert dialog.listing.selected and dialog.listing.selected.label.plain.strip() == "A) abort"
+            await pilot.press("up", "up")
+        assert dialog.listing.selected and dialog.listing.selected.label.plain.strip() == "w) worktrees & workspaces"
+        await pilot.press("enter")
+        assert isinstance(app.screen, Worktrees)

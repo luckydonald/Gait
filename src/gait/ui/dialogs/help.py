@@ -30,6 +30,7 @@ class HelpDialog(ModalScreen[None]):
                 "main screen  ←→ / tab / ⇧tab  navigate panes\n"
                 "             ⏎  open    F11  toggle single pane / split view\n"
                 "             ← / esc from worktrees  repositories\n"
+                "             a  actions    1–6 or letter in the menu\n"
                 "lists        ↑↓  3 lines   PgUp/PgDn page   End follow\n"
                 "             ␣  select    /  filter    tab  mode\n"
                 "diff viewer  ↑↓ / F7 / ⇧F7   next / previous hunk\n"

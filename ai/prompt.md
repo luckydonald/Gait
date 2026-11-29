@@ -1720,3 +1720,56 @@ No Phase 2 deviations.
 > - [Answer (`3002` chars, `2.95 KB`)](output/agents/027.b9wguqoaj/result.md)
 > - [Raw log (`3362` chars, `3.3 KB`)](/private/tmp/claude-501/-Users-user-Documents-programming-Python-Gait/e7032fd3-3877-42fe-9c7d-1617373fff39/tasks/b9wguqoaj.output)
 
+❯ <paseo-system version="1" kind="agent-notification" source-agent-id="0ec9348a-6319-4a34-a354-0ba40efc1f4b" message-id="fe067350-7d4e-4b83-9b37-e79ff9d54878" source-server-id="srv_7-lEIHx6hO-F" source-agent-title="Gait: drill-down split panes" event="finished">
+Agent 0ec9348a-6319-4a34-a354-0ba40efc1f4b (Gait: drill-down split panes) finished.
+
+Server: srv_7-lEIHx6hO-F
+
+&lt;agent-response&gt;
+---
+
+Phase 3 is complete and left uncommitted on `mane`. Press `a` on dashboard levels 1–5 to open the action menu. Numbers 1–6 stay fixed, and you can also use the displayed letters or select a row with the arrow keys and Enter. Unavailable entries are dimmed and show a reason when selected. Below 60 columns or 25 rows, the footer hides individual checkout labels while keeping their shortcuts active.
+
+**Changed files**
+
+- UI — [actions.py](/Users/user/Documents/programming/Python/Gait/src/gait/ui/dialogs/actions.py), `dashboard.py`, `help.py`, and `gait.tcss`.
+- Tests — `test_action_menu_ui.py`, `test_small_windows_ui.py`, three new menu snapshots, and eight updated dashboard and Help snapshots.
+- Docs — `README.md`, `CLAUDE.md`, and `CHANGELOG.md`.
+
+**Verification**
+
+- `uv run pytest` passed with **293 tests and 95 snapshots**. The live Paseo test skipped because `paseo status` returned `EPERM` in the sandbox, the same skip as in Phase 2.
+- The final targeted run passed all 11 checks, including 39×12 and resizing while the menu is open. The targeted snapshot update passed, and I reviewed all 11 snapshot changes.
+- `uv run pyright` and `git diff --check` passed.
+- Reviewed Pilot renders at 39×21, 51×21, 100×30, and 39×12. A real PTY run verified the arrow keys, F11, and menu shortcuts.
+
+No Phase 3 deviations.
+&lt;/agent-response&gt;
+</paseo-system>
+
+❯ Task Notification:
+> - Task `b5igh9gms` <kbd>completed</kbd>
+> - Tool `toolu_01Y2XvWV783XbaeErqcdvtmZ`
+> - > Background command "Wait for the Codex agent to finish Phase 4" completed (exit code 0)
+> - [Query (`87` chars, `87 B`)](output/agents/028.b5igh9gms/prompt.md)
+> - [Answer (`553` chars, `555 B`)](output/agents/028.b5igh9gms/result.md)
+> - [Raw log (`553` chars, `555 B`)](/private/tmp/claude-501/-Users-user-Documents-programming-Python-Gait/e7032fd3-3877-42fe-9c7d-1617373fff39/tasks/b5igh9gms.output)
+
+❯ Task Notification:
+> - Task `bya5lmkt1` <kbd>completed</kbd>
+> - Tool `toolu_01Bp1AHTRgWChc1srb51kkmm`
+> - > Background command "Wait until Codex's usage limit resets" completed (exit code 0)
+> - [Query (`82` chars, `82 B`)](output/agents/029.bya5lmkt1/prompt.md)
+> - [Answer (`28` chars, `28 B`)](output/agents/029.bya5lmkt1/result.md)
+> - [Raw log (`28` chars, `28 B`)](/private/tmp/claude-501/-Users-user-Documents-programming-Python-Gait/e7032fd3-3877-42fe-9c7d-1617373fff39/tasks/bya5lmkt1.output)
+
+❯ <paseo-system version="1" kind="agent-notification" source-agent-id="0ec9348a-6319-4a34-a354-0ba40efc1f4b" message-id="d3add83c-35a3-43fd-a90f-6d15975ae0e7" source-server-id="srv_7-lEIHx6hO-F" source-agent-title="Gait: drill-down split panes" event="errored">
+Agent 0ec9348a-6319-4a34-a354-0ba40efc1f4b (Gait: drill-down split panes) errored.
+
+Server: srv_7-lEIHx6hO-F
+
+&lt;agent-response&gt;
+[System Error] You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit https://chatgpt.com/settings/usage to purchase more credits or try again at 8:59 PM.
+&lt;/agent-response&gt;
+</paseo-system>
+

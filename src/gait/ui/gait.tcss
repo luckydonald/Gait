@@ -152,7 +152,7 @@ PathPicker #path-message, CherryDialog #cherry-message {
     height: auto;
 }
 
-PathPicker #picker-list, CherryDialog #picker-list {
+PathPicker #picker-list, CherryDialog #picker-list, ActionMenu #picker-list {
     max-height: 100%;
 }
 

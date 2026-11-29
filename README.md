@@ -31,6 +31,10 @@ Below 40 columns, the repository list fills the screen.
 Select **open path…** to enter a local Git checkout path, then press Shift+Enter to submit it.
 Gait remembers recently opened repositories in `$XDG_STATE_HOME/gait/repositories.json`. The default is `~/.local/state/gait/repositories.json`.
 
+Press `a` from worktrees through the file diff to see actions for the selected checkout.
+Use the numbers 1–6, the displayed letter, or ↑/↓ and Enter to select an action. Press Esc or `a` to close the menu.
+Below 60 columns or 25 rows, the footer shows `a` in place of the individual checkout shortcuts. The shortcuts still work on the worktree and commit-list panes.
+
 ## Resolve conflicts
 
 Use ←/→ in operation setup to choose **direct editor** or **continue mode**. Gait remembers the last choice for this repository across rebase, merge, and cherry-pick setup.
