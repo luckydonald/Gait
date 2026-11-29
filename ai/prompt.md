@@ -435,3 +435,5 @@ Read [@`ai/prompt.md`](./prompt.md) and all files mentioned there; all the `ai/p
 ❯ The automated tests shall generate a new git repo from scratch and then generate branches and worktrees, add those to Paseo (those needs to properly cleaned up afterwards).
 Paseo tests are skipped if not found.
 
+❯ Obviously let me confirm the plan before we call codex.
+
