@@ -62,9 +62,9 @@ async def edit(screen: GaitScreen, repo: Repository, job: EditJob, editor: Edito
 
 async def message_job(
     screen: GaitScreen, repo: Repository, defaults: CommitEdit, context: tuple[str, ...],
-    apply: Callable[[CommitEdit], Awaitable[None]],
+    apply: Callable[[CommitEdit], Awaitable[None]], *, operation_id: str = "",
 ) -> None:
-    scratch = Scratch.create("commit-msg.txt", (StateStore(repo).editor_directory,))
+    scratch = Scratch.create("commit-msg.txt", (StateStore(repo).editor_directory,), operation_id=operation_id)
     try:
         original = render_message(defaults, context)
         atomic_write(scratch.path, original)
@@ -120,7 +120,7 @@ async def conflict_message(screen: ConflictOverview) -> None:
                 session.store.save_operation(state)
             screen.refresh_message()
 
-        await message_job(screen, session.repo, defaults, context, apply)
+        await message_job(screen, session.repo, defaults, context, apply, operation_id=state.operation_id)
     except (OSError, RuntimeError, ValueError) as error:
         screen.reason(str(error))
 
@@ -149,6 +149,7 @@ async def edit_hunk(screen: HunkView) -> None:
         excerpt = Excerpt.open(
             file_target(session.repo, file.path), file.path, (start, start + count),
             (session.store.editor_directory, StateStore(screen.gait.view.repo).editor_directory),
+            operation_id=session.state.operation_id,
         )
 
         async def accept() -> None:

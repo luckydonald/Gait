@@ -11,6 +11,7 @@ from rich.text import Text
 from gait.core.abort import abort_operation
 from gait.core.continuation import NoOperation, continue_operation, read_status
 from gait.core.git.repo import Repository
+from gait.output.cleanup_text import cleanup_command
 from gait.output.continue_text import console_output, continuation_report, no_terminal, status_report
 
 COMMANDS = {"continue", "resolve", "abort", "status"}
@@ -56,17 +57,26 @@ def main(argv: list[str] | None = None) -> int:
     parser = ArgumentParser(prog="gait", description="Git operations and conflict resolution in your terminal")
     parser.add_argument("--version", action="version", version=f"gait {version('gait')}")
     parser.add_argument("--color", choices=("auto", "always", "never"), default="auto", help="color for console output")
-    parser.add_argument("action", nargs="?", help="checkout path or continue, resolve, abort, status")
-    parser.add_argument("path", nargs="?", type=Path, help="checkout path for a command")
+    parser.add_argument("action", nargs="?", help="checkout path or continue, resolve, abort, status, cleanup")
+    parser.add_argument("argument", nargs="?", help="checkout path for a command, or branch for cleanup")
     arguments = parser.parse_intermixed_args(argv)
     action = arguments.action
     color = arguments.color
-    if action in COMMANDS:
-        path = arguments.path or Path.cwd()
+    argument = arguments.argument
+    cleanup_branch = None
+    if action == "cleanup":
+        if not argument:
+            parser.error("cleanup requires a branch name")
+        cleanup_branch = argument
+        path = Path.cwd()
+        if not (sys.stdin.isatty() and sys.stdout.isatty()):
+            return asyncio.run(run_cleanup(path, cleanup_branch, color))
+    elif action in COMMANDS:
+        path = Path(argument) if argument else Path.cwd()
         if action != "resolve":
             return asyncio.run(command(action, path, color))
     else:
-        if arguments.path is not None:
+        if argument is not None:
             parser.error("provide at most one checkout path")
         path = Path(action) if action else Path.cwd()
     if not (sys.stdin.isatty() and sys.stdout.isatty()):
@@ -74,8 +84,17 @@ def main(argv: list[str] | None = None) -> int:
 
     from gait.ui.app import GaitApp
 
-    app = GaitApp(path, resume_prompt=True, resolve=action == "resolve")
+    app = GaitApp(path, resume_prompt=True, resolve=action == "resolve", cleanup_branch=cleanup_branch)
     app.run()
     if app.exit_output is not None:
         console_output(app.exit_output, color)
     return app.return_code or 0
+
+
+async def run_cleanup(path: Path, branch: str, color: str) -> int:
+    try:
+        repo = await Repository.open(path)
+        return await cleanup_command(repo, branch, color)
+    except (OSError, RuntimeError, ValueError) as error:
+        console_output(Text(f"gait: {error}", style="red"), color, error=True)
+        return 1

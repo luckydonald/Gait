@@ -33,10 +33,11 @@ class Scratch:
     links: list[Path] = field(default_factory=list[Path])
 
     @classmethod
-    def create(cls, filename: str, link_dirs: tuple[Path, ...] = ()) -> Scratch:
+    def create(cls, filename: str, link_dirs: tuple[Path, ...] = (), *, operation_id: str = "") -> Scratch:
         directory = Path(mkdtemp(prefix="gait-")).resolve()
         scratch = cls(directory, directory / filename)
         try:
+            (directory / ".gait-editor").write_text(operation_id, encoding="utf-8")
             for parent in dict.fromkeys(link_dirs):
                 parent.mkdir(parents=True, exist_ok=True)
                 link = parent / directory.name
@@ -70,7 +71,7 @@ class Excerpt:
 
     @classmethod
     def open(
-        cls, source: Path, display: Path, span: tuple[int, int], link_dirs: tuple[Path, ...],
+        cls, source: Path, display: Path, span: tuple[int, int], link_dirs: tuple[Path, ...], *, operation_id: str = "",
     ) -> Excerpt:
         image = read_image(source)
         text = text_content(image)
@@ -78,7 +79,7 @@ class Excerpt:
             raise OperationError("The excerpt requires a UTF-8 text file.")
         start, end = max(0, span[0] - 10), min(len(text.splitlines()), span[1] + 10)
         filename = f"{display.as_posix().replace('/', '__')}__L{start + 1}-{end}{display.suffix}"
-        scratch = Scratch.create(filename, link_dirs)
+        scratch = Scratch.create(filename, link_dirs, operation_id=operation_id)
         excerpt = cls(source, display, scratch, image, image, start, end)
         try:
             excerpt.refresh_document()

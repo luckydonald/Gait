@@ -14,6 +14,7 @@ from gait.ui.app import GaitApp
 from gait.ui.dialogs.hunks import BoundaryDialog, HunkPicker
 from gait.ui.screens.browser import FileBrowser, build_tree_rows
 from gait.ui.screens.conflict import ConflictOverview
+from gait.ui.screens.cleanup import CleanupScreen
 from gait.ui.screens.hunks import HunkView
 from gait.ui.screens.result import OperationResult
 from gait.ui.widgets.chrome import KeyFooter, ReasonBanner
@@ -95,6 +96,8 @@ async def test_full_conflict_keyboard_flow(stable_ui: DemoRepo) -> None:
         result = current_screen(app)
         assert isinstance(result, OperationResult)
         assert result.operation and result.operation.phase == "completed"
+        await pilot.press("enter")
+        assert isinstance(current_screen(app), CleanupScreen)
 
 
 async def test_adopted_rebase_keeps_native_git_continuation(stable_ui: DemoRepo) -> None:

@@ -1,0 +1,107 @@
+"""S25 selective cleanup after a successful Git operation."""
+
+import os
+from typing import ClassVar
+
+from rich.text import Text
+from textual.app import ComposeResult
+from textual.binding import Binding, BindingType
+from textual.widgets import Static
+
+from gait.core.cleanup import Cleanup
+from gait.ui.dialogs.confirm import ConfirmDialog
+from gait.ui.screens.base import GaitScreen
+from gait.ui.theme import BRANCH, DANGER, MAIN, PASEO
+from gait.ui.widgets.chrome import BindingLabels
+
+
+class CleanupScreen(BindingLabels, GaitScreen):
+    screen_id = "S25"
+    BINDINGS: ClassVar[list[BindingType]] = [
+        Binding("enter,y", "confirm_step", "confirm", key_display="⏎/y"),
+        Binding("n", "skip", "skip"),
+        Binding("q,escape", "stop", "stop cleanup", key_display="q/esc"),
+    ]
+
+    def __init__(self, cleanup: Cleanup) -> None:
+        super().__init__()
+        self.cleanup = cleanup
+        self.index = 0
+        self.completed = ["skipped" if step.skip else "" for step in cleanup.steps]
+        self.dirty: tuple[str, ...] = ()
+
+    def contents(self) -> ComposeResult:
+        title = Text(" Branch cleanup   ").append(self.cleanup.branch.name, style=BRANCH)
+        title.append("  (fully merged into ").append(self.cleanup.destination.name, style=MAIN).append(" ✓)\n")
+        yield Static(title)
+        yield Static(id="cleanup-steps")
+
+    async def on_mount(self) -> None:
+        self.dirty = tuple(str(path) for path in await self.cleanup.dirty_paths())
+        self.show_next()
+
+    def binding_label(self, action: str, default: str) -> str:
+        if action == "confirm_step":
+            return self.cleanup.steps[self.index].action if self.index < 4 else "return to menu"
+        return default
+
+    def show_next(self) -> None:
+        while self.index < len(self.completed) and self.completed[self.index]:
+            self.index += 1
+        text = Text()
+        for index, step in enumerate(self.cleanup.steps):
+            result = self.completed[index]
+            marker = "•" if index == self.index else "✓" if result == "done" else " "
+            heading = step.heading
+            if self.cleanup.worktree and step.action == "remove worktree":
+                heading = "Remove Git worktree " + os.path.relpath(self.cleanup.worktree.path, self.cleanup.repo.root)
+            details = step.details
+            style = "bold" if index == self.index else "dim" if result == "skipped" else PASEO if result == "done" else ""
+            if self.cleanup.may_remove_checkout(step.action) and self.dirty and not result:
+                details = "! Uncommitted paths would be deleted: " + ", ".join(self.dirty)
+                style = f"{style} {DANGER}".strip()
+            text.append(f" {marker} {index + 1}/4  {heading}" + ("  skipped" if result == "skipped" else "") + "\n", style=style)
+            text.append(f"        {details}\n\n", style=style if result == "skipped" or DANGER in style else "dim")
+        self.query_one("#cleanup-steps", Static).update(text)
+        self.refresh_bindings()
+
+    async def action_confirm_step(self) -> None:
+        if self.index == len(self.completed):
+            self.action_stop()
+            return
+        step = self.cleanup.steps[self.index]
+        if self.cleanup.may_remove_checkout(step.action):
+            self.dirty = tuple(str(path) for path in await self.cleanup.dirty_paths())
+            if self.dirty:
+                message = "The worktree contains uncommitted paths. Removing it will delete them.\n\n" + "\n".join(self.dirty)
+                self.gait.push_screen(
+                    ConfirmDialog("Remove dirty worktree?", message, "Remove", destructive=True),
+                    self.confirm_dirty,
+                )
+                return
+        await self.perform()
+
+    async def confirm_dirty(self, accepted: bool | None) -> None:
+        if accepted:
+            await self.perform(force=True)
+
+    async def perform(self, *, force: bool = False) -> None:
+        step = self.cleanup.steps[self.index]
+        try:
+            applied = await self.cleanup.perform(step.action, force=force)
+        except (OSError, RuntimeError, ValueError, TimeoutError) as error:
+            self.reason(str(error))
+            return
+        self.completed[self.index] = "done" if applied else "skipped"
+        if step.action == "remove state" and applied:
+            self.gait.operation = None
+        self.show_next()
+
+    def action_skip(self) -> None:
+        if self.index < len(self.completed):
+            self.completed[self.index] = "skipped"
+            self.show_next()
+
+    def action_stop(self) -> None:
+        repo = self.gait.view.repo
+        self.gait.run_worker(self.gait.menu(repo if repo.root.exists() else self.cleanup.repo), group="routing", exclusive=True)

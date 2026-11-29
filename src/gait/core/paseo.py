@@ -15,6 +15,7 @@ class Workspace(BaseModel):
     path: Path = Field(validation_alias="cwd")
     title: str = Field(validation_alias="name")
     background: bool = False
+    isolation: str = "local"
     project_id: str | None = Field(default=None, validation_alias="project")
 
 

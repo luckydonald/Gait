@@ -16,6 +16,7 @@ from textual.widgets import Static
 
 from gait.core.abort import abort_operation
 from gait.core.adopt import adopt_operation
+from gait.core.cleanup import prepare_cleanup
 from gait.core.conflicts.models import Choice
 from gait.core.conflicts.review import Review, review_conflict
 from gait.core.conflicts.session import ConflictSession
@@ -37,6 +38,7 @@ from gait.ui.dialogs.whole_file import WholeFilePicker
 from gait.ui.screens.base import HELP, QUIT, GaitScreen
 from gait.ui.screens.browser import FileBrowser
 from gait.ui.screens.conflict import ConflictOverview
+from gait.ui.screens.cleanup import CleanupScreen
 from gait.ui.screens.dashboard import Dashboard
 from gait.ui.screens.history import CommitList, PatchView
 from gait.ui.screens.editor import EditorWatch
@@ -57,7 +59,7 @@ class GaitApp(App[None]):
         HELP, QUIT, Binding("ctrl+c", "interrupt", show=False, priority=True),
     ]
 
-    def __init__(self, path: Path, *, resume_prompt: bool = False, resolve: bool = False) -> None:
+    def __init__(self, path: Path, *, resume_prompt: bool = False, resolve: bool = False, cleanup_branch: str | None = None) -> None:
         super().__init__()
         self.checkout = path.resolve()
         self.repository_view: RepositoryView | None = None
@@ -69,6 +71,7 @@ class GaitApp(App[None]):
         self.exit_output: Text | None = None
         self.resume_prompt = resume_prompt
         self.request_resolve = resolve
+        self.cleanup_branch = cleanup_branch
         self.handoff_pending = False
 
     @property
@@ -127,6 +130,10 @@ class GaitApp(App[None]):
         await self.push_screen(screen)
         if startup_warning:
             screen.reason(startup_warning)
+        elif self.cleanup_branch:
+            await self.show_cleanup(screen, self.cleanup_branch)
+        elif self.resume_prompt and self.operation is not None and self.operation.phase == "completed" and not self.request_resolve:
+            self.show_operation_result(self.operation, "")
         elif self.resume_prompt and self.active_operation is not None:
             await self.show_resume_prompt(self.active_operation)
         elif self.request_resolve and self.view.adopted is not None:
@@ -209,6 +216,8 @@ class GaitApp(App[None]):
             await self.show_commits(self.view.main_branch)
         elif name == "rebase" or name == "merge":
             await self.show_setup(name, row, screen)
+        elif name == "cleanup" and row and row.branch and not row.branch.remote:
+            await self.show_cleanup(screen, row.branch.name)
         elif name == "resume" and self.active_operation is not None:
             state = self.active_operation
             if state.phase == "conflict":
@@ -401,8 +410,9 @@ class GaitApp(App[None]):
         await self.refresh_repo(repo)
         self.show_operation_result(None, report.message, aborted=True)
 
-    async def menu(self) -> None:
-        await self.refresh_repo(self.view.repo)
+    async def menu(self, repo: Repository | None = None) -> None:
+        await self.refresh_repo(repo or self.view.repo)
+        self.store = StateStore(self.view.repo)
         while len(self.screen_stack) > 2:
             await self.pop_screen()
 
@@ -426,7 +436,16 @@ class GaitApp(App[None]):
             self.handoff_pending = False
 
     async def result_cleanup(self, screen: GaitScreen, state: OperationState) -> None:
-        screen.reason("Cleanup is unavailable.")
+        await self.show_cleanup(screen, state.branch)
+
+    async def show_cleanup(self, screen: GaitScreen, branch: str) -> None:
+        try:
+            root = await Repository.open(self.view.primary)
+            cleanup = await prepare_cleanup(root, branch, self.view.paseo, self.view.overview)
+        except (OSError, RuntimeError, ValueError) as error:
+            screen.reason(str(error))
+            return
+        self.push_screen(CleanupScreen(cleanup))
 
     def confirm_push(self, state: OperationState) -> None:
         ref = state.destination_ref if state.kind != "rebase" or state.fast_forward_destination else state.source_ref
