@@ -5,3 +5,4 @@
 - [Markdown line wrap](feedback_md_line_wrap_style.md) — wrap prose at sentence ends, not a fixed column; read the code-style `md.md` before writing any `.md`, plans included
 - [File deletion policy](feedback_file_deletion.md) — `git rm` for tracked files; rename untracked ones to `*.YYYY-MM-DD.bak.ext`
 - [Scripts in Python+uv](feedback_scripts_python_uv.md) — new scripts and hooks: Python with a `uv run --script` shebang, not bash
+- [Gait TUI maintenance](project_gait_tui.md) — replay checkpoints, conflict and editor handoffs, and verification with disposable Git repos, Textual snapshots, and Nano
