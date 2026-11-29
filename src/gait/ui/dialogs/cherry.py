@@ -60,7 +60,6 @@ class CherryDialog(BindingLabels, ModalScreen[CherryRequest | None]):
         self.main = main
         self.cross_repo = cross_repo
         self.state = ScreenState(selection="start")
-        self.mode: ConflictMode = "direct"
         self.push_afterwards = True
         self.remote_name = remotes[0].name if cross_repo and remotes else ""
         self.destination = self.default_branch()
@@ -117,7 +116,10 @@ class CherryDialog(BindingLabels, ModalScreen[CherryRequest | None]):
         if self.cross_repo:
             choice = "(•) ask to push   ( ) keep as local branch only" if self.push_afterwards else "( ) ask to push   (•) keep as local branch only"
             rows.append(Row("after", Text("Afterwards   " + choice)))
-        conflict = "(•) direct editor  ( ) continue mode" if self.mode == "direct" else "( ) direct editor  (•) continue mode"
+        conflict = (
+            "(•) direct editor  ( ) continue mode" if self.gait.ui_state.conflict_mode == "direct"
+            else "( ) direct editor  (•) continue mode"
+        )
         rows.append(Row("mode", Text("On conflicts  " + conflict), False))
         rows.append(Row("start", Text("➤ Start cherry-pick", style=BRANCH)))
         self.listing.set_rows(rows)
@@ -148,7 +150,7 @@ class CherryDialog(BindingLabels, ModalScreen[CherryRequest | None]):
         if self.state.selection == "after":
             self.push_afterwards = not self.push_afterwards
         else:
-            self.mode = "continue" if self.mode == "direct" else "direct"
+            self.gait.toggle_conflict_mode()
         self.redraw_rows()
 
     async def action_change(self) -> None:
@@ -181,7 +183,7 @@ class CherryDialog(BindingLabels, ModalScreen[CherryRequest | None]):
                     self.fail("Choose a target repository and branch.")
                     return
                 self.dismiss(CherryRequest(
-                    self.target_repo, self.destination, tuple(self.commits), self.mode,
+                    self.target_repo, self.destination, tuple(self.commits), self.gait.ui_state.conflict_mode,
                     self.cross_repo, self.push_afterwards,
                 ))
             case _:

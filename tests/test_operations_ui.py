@@ -10,8 +10,9 @@ from textual.pilot import Pilot
 
 from gait.core.git.repo import Repository
 from gait.core.sequencer import RunControl, Sequencer
-from gait.core.state import OperationKind, OperationPhase, OperationState
+from gait.core.state import OperationKind, OperationPhase, OperationState, StateStore
 from gait.ui.app import GaitApp
+from gait.ui.dialogs.cherry import CherryDialog
 from gait.ui.dialogs.confirm import ConfirmDialog
 from gait.ui.dialogs.picker import PickerDialog
 from gait.ui.dialogs.resume import ResumeDialog
@@ -92,6 +93,38 @@ async def test_restart_opens_paused_progress_and_can_leave_for_continue(stable_u
     saved = seq.store.load_operation()
     assert saved and saved.phase == paused.phase and saved.index == paused.index
     assert saved.paused_at and seq.store.message_path.is_file()
+
+
+async def test_conflict_mode_is_shared_and_persisted(stable_ui: DemoRepo) -> None:
+    repo = await Repository.open(stable_ui.main)
+    store = StateStore(repo)
+    store.ui_path.parent.mkdir(parents=True, exist_ok=True)
+    store.ui_path.write_text('{"version": 1}', encoding="utf-8")
+
+    app = GaitApp(stable_ui.main)
+    async with app.run_test(size=(100, 30)) as pilot:
+        await pilot.press("r")
+        assert isinstance(app.screen, OperationSetup)
+        assert app.screen.plan and app.screen.plan.mode == "direct"
+        await pilot.press("right", "escape")
+        assert store.load_ui().conflict_mode == "continue"
+
+    reopened = GaitApp(stable_ui.main)
+    async with reopened.run_test(size=(100, 30)) as pilot:
+        await pilot.press("r")
+        setup = reopened.screen
+        assert isinstance(setup, OperationSetup)
+        assert setup.plan and setup.plan.mode == "continue"
+        await pilot.press("escape")
+        dashboard = reopened.screen
+        assert isinstance(dashboard, Dashboard)
+        commits = await repo.log(setup.source.ref, 1)
+        await reopened.choose_cherry(dashboard, setup.source, tuple(commits), cross_repo=False)
+        await pilot.pause()
+        assert isinstance(reopened.screen, CherryDialog)
+        assert "On conflicts  ( ) direct editor  (•) continue mode" in reopened.screen.listing.rows[-2].label.plain
+        await pilot.press("left", "escape")
+        assert store.load_ui().conflict_mode == "direct"
 
 
 async def test_abort_cli_restores_saved_operation(isolated_demo: DemoRepo) -> None:

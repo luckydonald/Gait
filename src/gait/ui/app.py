@@ -217,6 +217,10 @@ class GaitApp(App[None]):
         if self.store:
             self.store.save_ui(self.ui_state)
 
+    def toggle_conflict_mode(self) -> None:
+        self.ui_state.conflict_mode = "continue" if self.ui_state.conflict_mode == "direct" else "direct"
+        self.persist_ui()
+
     async def show_commits(self, ref: str, selected: str | None = None) -> None:
         commits = await self.view.repo.log(ref)
         self.push_screen(CommitList(ref, commits, selected, in_main=await self.commits_in_main(commits)))

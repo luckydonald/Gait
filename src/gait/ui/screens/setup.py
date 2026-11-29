@@ -13,7 +13,6 @@ from gait.core.git.repo import Branch
 from gait.core.git.runner import CommandError
 from gait.core.operation import OperationError, OperationPlan, prepare_operation
 from gait.core.shorten import shorten_branch
-from gait.core.state import ConflictMode
 from gait.ui.dialogs.picker import PickerDialog
 from gait.ui.screens.base import ListScreen
 from gait.ui.screens.preview import OperationPreview
@@ -43,7 +42,6 @@ class OperationSetup(BindingLabels, ListScreen):
         self.kind: SetupKind = kind
         self.source = source
         self.destination = destination
-        self.mode: ConflictMode = "direct"
         self.fast_forward_destination = fast_forward_destination
         self.fixed_branches = fixed_branches
         self.plan: OperationPlan | None = None
@@ -80,6 +78,7 @@ class OperationSetup(BindingLabels, ListScreen):
 
     async def update_preview(self) -> None:
         view = self.gait.view
+        conflict_mode = self.gait.ui_state.conflict_mode
         self.query_one("#setup-heading", Static).update(
             " Rebase + fast-forward\n" if self.kind == "rebase" and self.fast_forward_destination else f" {self.kind.capitalize()}\n"
         )
@@ -97,7 +96,7 @@ class OperationSetup(BindingLabels, ListScreen):
         warning = Text()
         try:
             self.plan = await prepare_operation(
-                view.repo, self.kind, self.source, self.destination, self.mode,
+                view.repo, self.kind, self.source, self.destination, conflict_mode,
                 fast_forward_destination=self.fast_forward_destination,
             )
         except (CommandError, OperationError) as error:
@@ -115,7 +114,7 @@ class OperationSetup(BindingLabels, ListScreen):
 
         mode = (
             "(•) direct editor  ( ) exit, fix, gait continue"
-            if self.mode == "direct" else "( ) direct editor  (•) exit, fix, gait continue"
+            if conflict_mode == "direct" else "( ) direct editor  (•) exit, fix, gait continue"
         )
         rows.extend([
             Row("spacing", Text(), False),
@@ -191,7 +190,7 @@ class OperationSetup(BindingLabels, ListScreen):
         await self.update_preview()
 
     async def action_conflict_mode(self) -> None:
-        self.mode = "continue" if self.mode == "direct" else "direct"
+        self.gait.toggle_conflict_mode()
         await self.update_preview()
 
     async def action_preview(self) -> None:

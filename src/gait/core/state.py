@@ -97,6 +97,7 @@ class ScreenState(BaseModel):
 
 
 class UiState(BaseModel):
+    conflict_mode: ConflictMode = "direct"
     recent_repositories: list[Path] = Field(default_factory=list[Path])
     screens: dict[str, ScreenState] = Field(default_factory=dict)
     version: Literal[1] = 1
