@@ -7,7 +7,7 @@ from pathlib import Path
 
 from gait.core.abort import find_git_operation
 from gait.core.adopt import adopt_operation, adopted_state, continue_adopted
-from gait.core.conflicts.files import file_target, read_image, text_content
+from gait.core.conflicts.files import file_digest, file_target, read_image, text_content
 from gait.core.conflicts.parse import OPEN, parse_conflicts
 from gait.core.conflicts.session import stage_external_resolutions
 from gait.core.editing.commit_msg import message_defaults, parse_message, render_message
@@ -78,8 +78,7 @@ async def files_digest(repo: Repository) -> dict[str, str]:
     result: dict[str, str] = {}
     for entry in (await repo.status()).entries:
         try:
-            image = read_image(file_target(repo, entry.path))
-            value = f"{image.kind}/{image.permissions}/{digest(image.data)}"
+            value = file_digest(repo, entry.path)
         except (OSError, OperationError):
             value = f"{entry.index}/{entry.worktree}"
         result[entry.path.as_posix()] = value

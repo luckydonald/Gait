@@ -3,6 +3,7 @@
 import os
 import stat
 import tempfile
+from hashlib import sha256
 from pathlib import Path
 
 from gait.core.conflicts.models import FileImage, IndexEntry
@@ -29,6 +30,12 @@ def read_image(path: Path) -> FileImage:
     if not stat.S_ISREG(mode):
         raise OperationError(f"{path} is not a regular file.")
     return FileImage(kind="file", data=path.read_bytes(), permissions=stat.S_IMODE(mode))
+
+
+def file_digest(repo: Repository, path: Path) -> str:
+    """Fingerprint a worktree file the way `OperationState.pause_files` records it."""
+    image = read_image(file_target(repo, path))
+    return f"{image.kind}/{image.permissions}/{sha256(image.data).hexdigest()}"
 
 
 def write_image(path: Path, image: FileImage) -> None:

@@ -3,10 +3,11 @@
 import asyncio
 from pathlib import Path
 
+from gait.core.conflicts.files import file_digest
 from gait.core.git.repo import Repository
 from gait.core.git.runner import CommandError
 from gait.core.operation import OperationError
-from gait.core.prompt_merge import merge_prompts
+from gait.core.prompt_merge import is_prompt_log, merge_prompts
 from gait.core.roles import GitStage
 from gait.core.state import CommitEdit, OperationState
 
@@ -20,7 +21,7 @@ def index_key(stage: GitStage, path: Path) -> str:
 async def auto_resolve_prompts(repo: Repository, paths: tuple[Path, ...]) -> dict[str, int]:
     resolved: dict[str, int] = {}
     for path in paths:
-        if path.as_posix() not in {"ai/prompt.md", "ai/query.md"}:
+        if not is_prompt_log(path):
             continue
         original = repo.root / path
         if not original.is_file() or original.is_symlink():
@@ -36,6 +37,23 @@ async def auto_resolve_prompts(repo: Repository, paths: tuple[Path, ...]) -> dic
             await repo.git.run("--literal-pathspecs", "add", "--", path.as_posix())
             resolved[path.as_posix()] = merged.appended_lines
     return resolved
+
+
+async def retry_prompts(repo: Repository, state: OperationState, sha: str) -> None:
+    """Auto-merge prompt logs of a stopped step again, as long as nobody touched them since the pause."""
+    candidates: list[Path] = []
+    for path in (await repo.status()).unmerged:
+        recorded = state.pause_files.get(path.as_posix())
+        if not is_prompt_log(path) or recorded is None:
+            continue
+        try:
+            current = file_digest(repo, path)
+        except (OSError, OperationError):
+            continue
+        if current == recorded:
+            candidates.append(path)
+    if notes := await auto_resolve_prompts(repo, tuple(candidates)):
+        state.prompt_notes.setdefault(sha, {}).update(notes)
 
 
 async def apply_step(repo: Repository, state: OperationState, sha: str) -> tuple[tuple[Path, ...], dict[str, int]]:

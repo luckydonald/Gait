@@ -79,7 +79,8 @@ class OperationResult(BindingLabels, GaitScreen):
         else:
             text.append(f" ✓ {state.branch} {'merged' if state.kind == 'merge' else 'cherry-picked'} into {state.destination}\n")
         if state.prompt_notes:
-            text.append(f" ✓ ai/prompt.md auto-merged in {len(state.prompt_notes)} commit(s)\n")
+            paths = ", ".join(sorted({path for notes in state.prompt_notes.values() for path in notes})) or "ai/prompt.md"
+            text.append(f" ✓ {paths} auto-merged in {len(state.prompt_notes)} commit(s)\n")
         if state.manual_conflicts:
             text.append(f" ✓ {len(state.manual_conflicts)} conflict step(s) resolved manually\n")
         if stash := state.autostash:

@@ -1,6 +1,24 @@
 """Check prompt append handling and preservation of overlapping edits."""
 
-from gait.core.prompt_merge import merge_prompts
+from pathlib import PurePath
+
+import pytest
+
+from gait.core.prompt_merge import is_prompt_log, merge_prompts
+
+
+@pytest.mark.parametrize(("path", "expected"), [
+    ("ai/prompt.md", True),
+    ("ai/query.md", True),
+    ("sync_todo/ai/prompt.md", True),
+    ("a/b/ai/query.md", True),
+    ("ai/prompt.md.bak", False),
+    ("xai/prompt.md", False),
+    ("ai/sub/prompt.md", False),
+    ("prompt.md", False),
+])
+def test_prompt_logs_are_found_in_subprojects(path: str, expected: bool) -> None:
+    assert is_prompt_log(PurePath(path)) is expected
 
 
 def test_concurrent_appends_preserve_main_then_branch() -> None:

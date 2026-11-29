@@ -12,6 +12,7 @@ from textual.widgets import Static
 from gait.core.git.details import commit_details
 from gait.core.git.runner import CommandError
 from gait.core.operation import OperationPlan
+from gait.core.prompt_merge import is_prompt_log
 from gait.core.replay_apply import MERGE_MESSAGE
 from gait.core.state import CommitEdit
 from gait.ui.screens.base import BACK, ListScreen
@@ -56,7 +57,7 @@ class OperationPreview(BindingLabels, ListScreen):
         try:
             fork = (await repo.git.text("merge-base", self.plan.source.sha, self.plan.destination.sha)).strip()
             changed = await repo.git.text("diff", "--name-only", "-z", fork, self.plan.destination.sha, "--")
-            destination_paths = {Path(name) for name in changed.split("\0") if name and name not in {"ai/prompt.md", "ai/query.md"}}
+            destination_paths = {Path(name) for name in changed.split("\0") if name and not is_prompt_log(Path(name))}
             if not destination_paths:
                 return
             slots = asyncio.Semaphore(8)

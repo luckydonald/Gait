@@ -9,7 +9,11 @@ from gait.core.operation import OperationError, OperationPlan, prepare_operation
 from gait.core.replay_apply import MERGE_MESSAGE
 from gait.core.sequencer import RunControl, Sequencer
 from gait.core.state import CommitEdit, OperationKind, OperationState
-from tests.fixtures.demo_repo import DemoRepo
+from gait.core import replay_apply
+from gait.core.continuation import prepare_handoff
+from tests.fixtures.demo_repo import DemoRepo, commit
+
+SUBPROJECT_LOG = "sync_todo/ai/prompt.md"
 
 
 async def plan_for(repo: Repository, kind: OperationKind, source: str = "feature/polls") -> OperationPlan:
@@ -231,3 +235,61 @@ async def test_resume_after_git_commit_before_checkpoint(
     assert final.phase == "completed"
     assert final.result_head == saved_commit
     assert await repo.resolve("deploy4") == saved_commit
+
+
+async def subproject_prompt_branches(demo: DemoRepo) -> Repository:
+    """Branch `feature/sub` and `deploy4` both append to a prompt log that lives inside a subproject."""
+    main = await Repository.open(demo.main)
+    commit(demo.main, demo.env, "Add the subproject log", {SUBPROJECT_LOG: "# Prompts\n\nInitial request.\n"})
+    await main.git.run("branch", "feature/sub")
+    commit(demo.main, demo.env, "ai: updated prompt", {SUBPROJECT_LOG: "# Prompts\n\nInitial request.\n\nMain prompt.\n"})
+    await main.git.run("switch", "feature/sub")
+    commit(demo.main, demo.env, "ai: Plan: Branch work.", {
+        SUBPROJECT_LOG: "# Prompts\n\nInitial request.\n\nBranch prompt.\n",
+        "sync_todo/ai/plans/001_branch.md": "# Branch\n",
+    })
+    await main.git.run("switch", "deploy4")
+    return main
+
+
+async def test_rebase_auto_merges_subproject_prompt_log(isolated_demo: DemoRepo) -> None:
+    main = await subproject_prompt_branches(isolated_demo)
+    await Sequencer(main).start(await plan_for(main, "rebase", "feature/sub"))
+
+    state = await Sequencer(main).advance()
+
+    assert state.phase == "completed"
+    assert (main.root / SUBPROJECT_LOG).read_text() == "# Prompts\n\nInitial request.\n\nMain prompt.\n\nBranch prompt.\n"
+    assert list(state.prompt_notes.values()) == [{SUBPROJECT_LOG: 2}]
+
+
+@pytest.mark.parametrize("edited", [False, True])
+async def test_resume_retries_untouched_prompt_log_conflict(
+    isolated_demo: DemoRepo, monkeypatch: pytest.MonkeyPatch, edited: bool,
+) -> None:
+    main = await subproject_prompt_branches(isolated_demo)
+    await Sequencer(main).start(await plan_for(main, "rebase", "feature/sub"))
+
+    async def skip(repo: Repository, paths: tuple[Path, ...]) -> dict[str, int]:
+        return {}
+
+    with monkeypatch.context() as older_gait:
+        older_gait.setattr(replay_apply, "auto_resolve_prompts", skip)
+        state = await Sequencer(main).advance()
+    assert state.phase == "conflict"
+    checkout = await Repository.open(state.worktree)
+    assert (await checkout.status()).unmerged == (Path(SUBPROJECT_LOG),)
+    await prepare_handoff(main)
+    log = checkout.root / SUBPROJECT_LOG
+    if edited:
+        log.write_text(log.read_text() + "manual edit\n")
+
+    state = await Sequencer(main).advance(resume=True)
+
+    if edited:
+        assert state.phase == "conflict"
+        assert log.read_text().endswith("manual edit\n")
+        return
+    assert state.phase == "completed"
+    assert list(state.prompt_notes.values()) == [{SUBPROJECT_LOG: 2}]
+    assert (main.root / SUBPROJECT_LOG).read_text().endswith("Main prompt.\n\nBranch prompt.\n")

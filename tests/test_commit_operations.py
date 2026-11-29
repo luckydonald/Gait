@@ -97,10 +97,12 @@ async def test_patch_transfer_into_independent_repo(isolated_demo: DemoRepo, tmp
     state = await advance_transfer(target)
     if conflicts:
         assert state.phase == "conflict"
-        assert set((await target.status()).unmerged) == {Path("bot/polls.py"), Path("tests/test_polls.py"), Path("ai/prompt.md")}
+        assert set((await target.status()).unmerged) == {Path("bot/polls.py"), Path("tests/test_polls.py")}
+        assert (target_path / "ai/prompt.md").read_text() == "# Prompts\n\nIndependent request.\n\nBranch prompt.\n"
+        assert state.prompt_notes == {picked[1].sha: {"ai/prompt.md": 2}}
         await prepare_handoff(target)
-        await target.git.run("checkout", "--theirs", "--", "bot/polls.py", "tests/test_polls.py", "ai/prompt.md")
-        await target.git.run("add", "--", "bot/polls.py", "tests/test_polls.py", "ai/prompt.md")
+        await target.git.run("checkout", "--theirs", "--", "bot/polls.py", "tests/test_polls.py")
+        await target.git.run("add", "--", "bot/polls.py", "tests/test_polls.py")
         state = (await continue_operation(target)).after
     assert state.phase == "completed"
     assert not any(path.exists() for path in state.patch_paths)

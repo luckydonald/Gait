@@ -8,7 +8,7 @@ from uuid import uuid4
 from gait.core.backup import create_backup_tag
 from gait.core.git.repo import Repository
 from gait.core.operation import OperationError, OperationPlan
-from gait.core.replay_apply import apply_step, commit_step
+from gait.core.replay_apply import apply_step, commit_step, retry_prompts
 from gait.core.replay_autostash import capture_autostash, restore_autostash
 from gait.core.replay_worktrees import (
     FAST_FORWARD_DESTINATION,
@@ -163,7 +163,9 @@ class Sequencer:
             state.phase = "committing"
             self.save(state, control)
         elif state.phase == "conflict":
+            await retry_prompts(checkout, state, sha)
             if (await checkout.status()).unmerged:
+                self.save(state, control)
                 return False
             state.phase = "committing"
             self.save(state, control)

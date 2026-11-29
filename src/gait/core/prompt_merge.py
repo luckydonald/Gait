@@ -2,9 +2,17 @@
 
 from dataclasses import dataclass
 from difflib import SequenceMatcher
+from pathlib import PurePath
 from typing import Literal
 
 type Side = Literal["main", "branch"]
+
+PROMPT_LOGS = frozenset({("ai", "prompt.md"), ("ai", "query.md")})
+
+
+def is_prompt_log(path: PurePath) -> bool:
+    """True for `ai/prompt.md` and the legacy `ai/query.md`, also inside subprojects like `sync_todo/ai/prompt.md`."""
+    return tuple(path.parts[-2:]) in PROMPT_LOGS
 
 
 @dataclass(frozen=True, slots=True)

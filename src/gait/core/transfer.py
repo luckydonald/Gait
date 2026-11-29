@@ -8,6 +8,7 @@ from gait.core.backup import create_backup_tag
 from gait.core.git.repo import Branch, Commit, Repository
 from gait.core.git.runner import CommandError, run_command
 from gait.core.operation import OperationError
+from gait.core.replay_apply import auto_resolve_prompts, retry_prompts
 from gait.core.replay_worktrees import checkout_for, operation_checkout, require_clean
 from gait.core.sequencer import RunControl
 from gait.core.state import ConflictMode, OperationState, StateStore, atomic_write
@@ -139,8 +140,11 @@ async def advance_transfer(repo: Repository, control: RunControl | None = None) 
         while state.index < len(state.commits):
             sha = state.commits[state.index]
             head = await worktree.resolve("HEAD")
-            if state.phase == "conflict" and (await worktree.status()).unmerged:
-                return state
+            if state.phase == "conflict":
+                await retry_prompts(worktree, state, sha)
+                if (await worktree.status()).unmerged:
+                    checkpoint(store, state, control)
+                    return state
             applying = (worktree.git_dir / "rebase-apply" / "applying").exists()
             if (state.phase in {"applying", "conflict"} and not applying and state.step_head and head != state.step_head):
                 commit = (await worktree.log(head, 1))[0]
@@ -162,7 +166,12 @@ async def advance_transfer(repo: Repository, control: RunControl | None = None) 
                 if applying and edit and edit.message is not None:
                     atomic_write(worktree.git_dir / "rebase-apply" / "final-commit", edit.message.rstrip("\n") + "\n")
                 result = await worktree.git.run("-c", "merge.conflictStyle=diff3", "am", *args, env=env, check=False)
-                if result.returncode and (await worktree.status()).unmerged:
+                if result.returncode and (unmerged := (await worktree.status()).unmerged):
+                    if notes := await auto_resolve_prompts(worktree, unmerged):
+                        state.prompt_notes.setdefault(sha, {}).update(notes)
+                    if not (await worktree.status()).unmerged:
+                        checkpoint(store, state, control)
+                        continue
                     state.phase = "conflict"
                     if sha not in state.manual_conflicts:
                         state.manual_conflicts.append(sha)

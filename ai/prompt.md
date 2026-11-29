@@ -1363,3 +1363,43 @@ Source directory: /Users/user/Documents/programming/Python/Gait
 ❯ Conversation compacted <kbd>manual</kbd>:
 > - [Result (`14921` chars, `14.7 KB`)](output/compact/003.a9317e9c-fd48-4a4c-a2a7-0683f3f5706d/result.md)
 
+❯ Inspect the state in DockerTgBot for this run:
+```
+➜ gait
+gait: paused rebase amiable-turkey → deploy4, commit 1/5 c849053c.
+  unresolved   sync_todo/ai/prompt.md    1 hunk
+  commit msg   .git/.gait/commit-msg.txt   (edit to change message/metadata)
+  state        .git/.gait/state.json
+
+Fix the files with any tool, then run:   gait continue
+Back to the interactive resolver:        gait resolve
+Give up and restore the backup tag:      gait abort
+```
+Analyze why the prompt automerge didn't work. This needs to be fixed. Record the exact branch tips in the plan file.
+Enter plan mode once you collected all needed intel.
+
+❯ Plan accepted, auto mode.
+
+› <chat-history-summary>
+Chat history from a previous Paseo agent.
+Source agent: hi
+Source directory: /Users/user/.paseo/worktrees/3u8dsrzp/stiff-giraffe
+
+[User] hi
+[Assistant] Hi! What would you like to work on?
+</chat-history-summary>
+
+❯ Task Notification:
+> - Task `bfpc0n4gc` <kbd>completed</kbd>
+> - Tool `toolu_01EU12xs7bm6K8HWq9xSXDrc`
+> - > Background command "Run full test suite" completed (exit code 0)
+> - [Query (`64` chars, `64 B`)](output/agents/017.bfpc0n4gc/prompt.md)
+> - [Answer (`236` chars, `236 B`)](output/agents/017.bfpc0n4gc/result.md)
+> - [Raw log (`236` chars, `236 B`)](/private/tmp/claude-501/-Users-user-Documents-programming-Python-Gait/3c339b02-2d34-4b89-b8a3-0547752dba35/tasks/bfpc0n4gc.output)
+
+❯ commit the compact into the relevant feature commit
+
+❯ Command denied: `Bash`
+
+❯ Probably easy to find via reference in prompt.md
+
