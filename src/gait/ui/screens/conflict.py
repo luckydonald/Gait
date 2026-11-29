@@ -14,7 +14,7 @@ from gait.core.conflicts.session import ConflictFile, ConflictSession
 from gait.ui.screens.base import BACK
 from gait.ui.screens.dashboard import column
 from gait.ui.screens.scrolling import ScrollScreen
-from gait.ui.theme import BRANCH, DANGER, MAIN, PASEO, SHA
+from gait.ui.theme import BRANCH, DANGER, MAIN, OPERATION, PASEO, SHA
 from gait.ui.widgets.chrome import BindingLabels
 
 
@@ -57,7 +57,7 @@ class ConflictOverview(BindingLabels, ScrollScreen):
 
     def contents(self) -> ComposeResult:
         yield Static(self.conflict_title())
-        yield Static(self.commit_info())
+        yield Static(self.commit_info(), id="conflict-message")
         with VerticalScroll(id="viewport"):
             yield Static(id="conflict-files")
 
@@ -81,13 +81,30 @@ class ConflictOverview(BindingLabels, ScrollScreen):
         if commit is not None:
             text.append(" Commit    ")
             text.append(commit.sha[:8], style=SHA)
-            text.append(f"   {commit.subject}\n Author    {commit.author} · {commit.date} {commit.authored_at[11:16]}\n\n")
+            edit = self.session.state.edits.get(self.session.step)
+            subject = edit.message.split("\n", 1)[0] if edit and edit.message is not None else commit.subject
+            text.append(f"   {subject}")
+            if edit and edit.message is not None:
+                text.append("   ✎ message edited", style=OPERATION)
+            author = edit.author_name if edit and edit.author_name else commit.author
+            date = edit.author_date if edit and edit.author_date else f"{commit.date} {commit.authored_at[11:16]}"
+            text.append(f"\n Author    {author} · {date}\n")
+            if edit and edit.committer_name:
+                text.append(f" Committer {edit.committer_name} · {edit.committer_date or ''}\n", style=OPERATION)
+            text.append("\n")
         else:
             commits = self.session.state.commits
             text.append(f" Merging {len(commits)} commits: ")
             text.append(" ".join(sha[:7] for sha in commits), style=SHA)
+            edit = self.session.state.edits.get("merge")
+            if edit and edit.message is not None:
+                subject = edit.message.split("\n", 1)[0]
+                text.append(f"\n {subject}   ✎ message edited", style=OPERATION)
             text.append("\n\n")
         return text
+
+    def refresh_message(self) -> None:
+        self.query_one("#conflict-message", Static).update(self.commit_info())
 
     def on_mount(self) -> None:
         self.update_files()

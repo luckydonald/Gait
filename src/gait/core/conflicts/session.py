@@ -81,7 +81,7 @@ class ConflictSession:
             current = text_content(image)
             document = Document((Plain(tuple(current.splitlines(keepends=True))),)) if current else Document(())
         else:
-            content = text_content(image if edited else record.initial.image)
+            content = text_content(image if edited else (record.current.basis or record.initial.image))
             document = parse_conflicts(content) if content is not None else Document(())
             main = next((entry for entry in record.initial.index if entry.stage == GitStage.MAIN), None)
             if main is not None and content is not None:
@@ -110,7 +110,7 @@ class ConflictSession:
             should_stage = not (document.hunks or document.malformed)
             if not should_stage and not current.unmerged:
                 raise OperationError("This resolution would reintroduce markers into an already staged file.")
-            await self.apply(path, record, image, choices=choices, stage=should_stage)
+            await self.apply(path, record, image, choices=choices, basis=record.current.basis, stage=should_stage)
         return await self.file(path)
 
     async def take_file(self, path: Path, choice: Choice, *, overwrite: bool = False) -> ConflictFile:
@@ -134,7 +134,8 @@ class ConflictSession:
 
     async def apply(
         self, path: Path, record: ResolutionRecord, image: FileImage, *,
-        choices: dict[int, HunkResolution] | None = None, whole: Choice | None = None, stage: bool,
+        choices: dict[int, HunkResolution] | None = None, whole: Choice | None = None,
+        basis: FileImage | None = None, stage: bool,
     ) -> None:
         before = record.current
         target = file_target(self.repo, path)
@@ -146,7 +147,7 @@ class ConflictSession:
                 await self.repo.git.run("--literal-pathspecs", "add", "-A", "--", path.as_posix())
             record.undo.append(before)
             record.current = FileRevision(
-                image=read_image(target), index=await read_index(self.repo, path), choices=choices or {}, whole=whole,
+                image=read_image(target), index=await read_index(self.repo, path), choices=choices or {}, whole=whole, basis=basis,
             )
             self.state.resolutions[key] = record
             self.store.save_operation(self.state)
@@ -158,6 +159,25 @@ class ConflictSession:
             else:
                 self.state.resolutions.pop(key, None)
             raise
+
+    async def record_edit(self, file: ConflictFile, before: FileImage, after: FileImage) -> None:
+        with self.store.operation_lock():
+            self.refresh_state()
+            target = file_target(self.repo, file.path)
+            index = await read_index(self.repo, file.path)
+            if read_image(target) != after or index != file.record.current.index:
+                raise OperationError("The edited file or its index changed. Review it before applying.")
+            if after == before:
+                return
+            doc = parse_conflicts(text_content(after) or "")
+            clean = not (doc.hunks or doc.malformed)
+            record = file.record.model_copy(deep=True)
+            if file.externally_edited or record.current.image != before:
+                record.current = FileRevision(image=before, index=index, basis=before)
+            await self.apply(
+                file.path, record, after, whole="edited" if clean else None, basis=after,
+                stage=clean and (after.kind == "missing" or text_content(after) is not None),
+            )
 
     async def undo(self, path: Path) -> ConflictFile:
         with self.store.operation_lock():

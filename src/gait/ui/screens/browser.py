@@ -203,7 +203,7 @@ class FileBrowser(BindingLabels, ListScreen):
     def file_label(self, path: Path, label: str, change: FileChange | None, *, directory: bool = False) -> Text:
         record = self.records.get(path)
         if not directory and record:
-            if record.externally_edited or any(r.choice == "edited" for r in record.record.current.choices.values()):
+            if record.externally_edited or record.record.current.whole == "edited" or any(r.choice == "edited" for r in record.record.current.choices.values()):
                 label, color = f"{label} ✎", "yellow"
             elif record.unmerged:
                 label, color = f"{label} ✗", DANGER

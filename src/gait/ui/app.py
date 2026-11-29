@@ -26,6 +26,7 @@ from gait.core.operation import OperationError, OperationPlan
 from gait.core.sequencer import Sequencer
 from gait.core.shorten import shorten_branch
 from gait.core.state import CommitEdit, OperationState, StateStore, UiState
+from gait.ui import editing
 from gait.ui.dialogs.confirm import ConfirmDialog
 from gait.ui.dialogs.help import HelpDialog
 from gait.ui.dialogs.whole_file import WholeFilePicker
@@ -34,6 +35,7 @@ from gait.ui.screens.browser import FileBrowser
 from gait.ui.screens.conflict import ConflictOverview
 from gait.ui.screens.dashboard import Dashboard
 from gait.ui.screens.history import CommitList, PatchView
+from gait.ui.screens.editor import EditorWatch
 from gait.ui.screens.hunks import HunkView
 from gait.ui.screens.original import OriginalDiff
 from gait.ui.screens.preview import OperationPreview
@@ -48,7 +50,7 @@ class GaitApp(App[None]):
     CSS_PATH = "gait.tcss"
     TITLE = "Gait"
     BINDINGS: ClassVar[list[BindingType]] = [
-        HELP, QUIT, Binding("ctrl+c", "quit", show=False, priority=True),
+        HELP, QUIT, Binding("ctrl+c", "interrupt", show=False, priority=True),
     ]
 
     def __init__(self, path: Path) -> None:
@@ -200,7 +202,7 @@ class GaitApp(App[None]):
         self.push_screen(Progress(state, plan.commits))
 
     async def preview_message(self, screen: OperationPreview, selection: str) -> None:
-        screen.reason("Message editing is unavailable.")
+        await editing.preview_message(screen, selection)
 
     async def show_progress(self, state: OperationState, *, replace: bool = False) -> None:
         repo = self.view.repo
@@ -313,15 +315,15 @@ class GaitApp(App[None]):
         self.push_screen(WholeFilePicker(session.roles, file), apply)
 
     async def edit_conflict_message(self, screen: ConflictOverview) -> None:
-        screen.reason("Message editing is unavailable.")
+        await editing.conflict_message(screen)
 
     async def edit_conflict_hunk(self, screen: HunkView) -> None:
-        screen.reason("Hunk editing is unavailable.")
+        await editing.edit_hunk(screen)
 
     async def edit_repository_file(
         self, screen: GaitScreen, repo: Repository, path: Path, session: ConflictSession | None,
     ) -> None:
-        screen.reason("External editing is unavailable.")
+        await editing.edit_file(screen, repo, path, session)
 
     def show_operation_result(
         self, state: OperationState | None, message: str, *, failed: bool = False, aborted: bool = False,
@@ -412,7 +414,16 @@ class GaitApp(App[None]):
         else:
             self.push_screen(HelpDialog())
 
+    async def action_interrupt(self) -> None:
+        if isinstance(self.screen, EditorWatch):
+            self.screen.interrupt()
+            return
+        await self.action_quit()
+
     async def action_quit(self) -> None:
+        if isinstance(self.screen, EditorWatch):
+            self.screen.action_discard_changes()
+            return
         self.persist_ui()
         if self.active_operation or (self.repository_view and self.view.adopted):
             self.push_screen(

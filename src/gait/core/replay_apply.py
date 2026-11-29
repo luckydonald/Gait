@@ -65,7 +65,7 @@ async def commit_step(repo: Repository, state: OperationState, sha: str) -> str:
         message = f"Merge branch ‘{state.branch}’ into {state.destination}\n"
     else:
         commit = (await repo.log(sha, 1))[0]
-        message = await repo.git.text("show", "-s", "--format=%B", sha, "--")
+        message = await repo.git.text("show", "-s", "--format=format:%B", sha, "--")
         env = {"GIT_AUTHOR_NAME": commit.author, "GIT_AUTHOR_EMAIL": commit.email, "GIT_AUTHOR_DATE": commit.authored_at}
     overrides = {
         "GIT_AUTHOR_NAME": edit.author_name,
@@ -79,5 +79,6 @@ async def commit_step(repo: Repository, state: OperationState, sha: str) -> str:
     if edit.message is not None:
         message = edit.message
     args = ["commit", "--allow-empty", "--allow-empty-message", "--cleanup=verbatim", "--file=-"]
-    await repo.git.run(*args, input_data=(message.rstrip("\n") + "\n").encode("utf-8", errors="surrogateescape"), env=env)
+    payload = message if message.endswith("\n") else message + "\n"
+    await repo.git.run(*args, input_data=payload.encode("utf-8", errors="surrogateescape"), env=env)
     return await repo.resolve("HEAD")

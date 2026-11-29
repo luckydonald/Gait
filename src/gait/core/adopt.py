@@ -8,7 +8,7 @@ from gait.core.git.repo import Repository
 from gait.core.git.runner import CommandError
 from gait.core.operation import OperationError
 from gait.core.replay_worktrees import operation_checkout
-from gait.core.state import OperationState, StateStore
+from gait.core.state import OperationState, StateStore, atomic_write
 
 HEAD_MARKERS = {
     "rebase": "REBASE_HEAD",
@@ -87,9 +87,27 @@ async def continue_adopted(repo: Repository, state: OperationState) -> Operation
         if (await checkout.status()).unmerged:
             return current
         if operation is not None:
+            pending = current.edits.get("merge" if current.kind == "merge" else current.source_head)
+            env = {"GIT_EDITOR": "true", "GIT_SEQUENCE_EDITOR": "true"}
+            if pending:
+                if pending.message is not None:
+                    message = pending.message if pending.message.endswith("\n") else pending.message + "\n"
+                    atomic_write(checkout.git_dir / "MERGE_MSG", message)
+                    rebase_message = checkout.git_dir / "rebase-merge" / "message"
+                    if rebase_message.is_file():
+                        atomic_write(rebase_message, message)
+                values = {
+                    "GIT_AUTHOR_NAME": pending.author_name,
+                    "GIT_AUTHOR_EMAIL": pending.author_email,
+                    "GIT_AUTHOR_DATE": pending.author_date,
+                    "GIT_COMMITTER_NAME": pending.committer_name,
+                    "GIT_COMMITTER_EMAIL": pending.committer_email,
+                    "GIT_COMMITTER_DATE": pending.committer_date,
+                }
+                env.update({key: value for key, value in values.items() if value is not None})
             result = await checkout.git.run(
                 "-c", "merge.conflictStyle=diff3", operation.kind, "--continue",
-                env={"GIT_EDITOR": "true", "GIT_SEQUENCE_EDITOR": "true"}, check=False,
+                env=env, check=False,
             )
             remaining = await detect_operation(checkout)
             if remaining is not None and remaining.unmerged:

@@ -31,6 +31,7 @@ class FileRevision(BaseModel):
     index: list[IndexEntry]
     choices: dict[int, HunkResolution] = Field(default_factory=dict[int, HunkResolution])
     whole: Choice | None = None
+    basis: FileImage | None = None
 
 
 class ResolutionRecord(BaseModel):
