@@ -133,6 +133,7 @@ class StateStore:
         self.operation_path = self.directory / "state.json"
         self.ui_path = self.directory / "ui.json"
         self.message_path = self.directory / "commit-msg.txt"
+        self.handoff_path = self.directory / "continue.md"
         self.lock_path = self.directory / "operation.lock"
         self.editor_directory = repo.git_dir / ".gait" / "tmp"
 
@@ -155,6 +156,7 @@ class StateStore:
     def clear_operation(self) -> None:
         self.operation_path.unlink(missing_ok=True)
         self.message_path.unlink(missing_ok=True)
+        self.handoff_path.unlink(missing_ok=True)
 
     def load_ui(self) -> UiState:
         return load_model(self.ui_path, UiState) or UiState()

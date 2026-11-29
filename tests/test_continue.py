@@ -4,6 +4,7 @@ import subprocess
 import sys
 from datetime import datetime
 from pathlib import Path
+from shlex import quote
 
 import pytest
 from rich.text import Text
@@ -91,6 +92,10 @@ async def test_cli_refreshes_draft_only_for_a_new_conflict(isolated_demo: DemoRe
 
     blocked = run_gait(repo.root, "continue")
     assert blocked.returncode == 1 and "still unresolved" in blocked.stdout
+    assert str(store.handoff_path) in blocked.stdout
+    first_handoff = store.handoff_path.read_text(encoding="utf-8")
+    assert f"{demo.feature / 'bot/polls.py'}:" in first_handoff
+    assert f"gait continue {quote(str(repo.root))}" in first_handoff
     same = store.load_operation()
     assert same is not None and same.draft_step == first.draft_step
     assert same.pause_files == first.pause_files
@@ -101,6 +106,10 @@ async def test_cli_refreshes_draft_only_for_a_new_conflict(isolated_demo: DemoRe
     assert next_stop.returncode == 1 and "polls.md:" in next_stop.stdout
     second = store.load_operation()
     assert second is not None and second.draft_step == demo.branch_tip
+    next_handoff = store.handoff_path.read_text(encoding="utf-8")
+    assert f"{demo.feature / 'polls.md'}:" in next_handoff
+    assert "bot/polls.py" not in next_handoff
+    assert str(draft) in next_handoff
     new_draft = draft.read_text(encoding="utf-8")
     assert f"Pending commit {demo.branch_tip}" in new_draft
     assert "Document polls" in new_draft

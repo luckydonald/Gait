@@ -3,6 +3,7 @@
 import json
 import shlex
 from pathlib import Path
+from textwrap import indent
 
 from rich.console import Console
 from rich.text import Text
@@ -10,7 +11,7 @@ from rich.text import Text
 from gait.core.continuation import ContinueResult, Unresolved, pending_sha
 from gait.core.replay_worktrees import DestinationMoved
 from gait.core.shorten import shortest_path
-from gait.core.state import OperationState, StateStore
+from gait.core.state import OperationState, StateStore, atomic_write
 
 
 def console_output(text: Text, color: str = "auto", *, error: bool = False) -> None:
@@ -44,6 +45,32 @@ def handoff(state: OperationState, paths: tuple[Unresolved, ...], store: StateSt
     text.append(f"Back to the interactive resolver:        gait resolve{argument}\n")
     text.append(f"Give up and restore the backup tag:      gait abort{argument}")
     return text
+
+
+def save_handoff(state: OperationState, paths: tuple[Unresolved, ...], store: StateStore, checkout: Path) -> Text:
+    """Write a handoff that can be read and acted on from another directory."""
+    sections = ["# Gait continuation", f"Gait paused {describe(state)}."]
+    locations = [f"Operation worktree: {state.worktree}", f"State: {store.operation_path}"]
+    if state.draft_step:
+        locations.append(f"Commit message and metadata draft: {store.message_path}")
+    sections.append(indent("\n".join(locations), "    "))
+    if paths:
+        unresolved: list[str] = []
+        for item in paths:
+            path = state.worktree / item.path
+            location = f"{path}:{item.line}" if item.line is not None else str(path)
+            count = f"{item.hunks} {'hunk' if item.hunks == 1 else 'hunks'}" if item.hunks else "unmerged"
+            unresolved.append(f"{location}  ({count})")
+        sections.extend(["## Unresolved files", indent("\n".join(unresolved), "    "), "Resolve the files above, then continue."])
+    target = shlex.quote(str(checkout))
+    sections.extend([
+        "## Commands",
+        f"Continue the operation.\n\n    gait continue {target}",
+        f"Open the interactive resolver.\n\n    gait resolve {target}",
+        f"Abort the operation.\n\n    gait abort {target}",
+    ])
+    atomic_write(store.handoff_path, "\n\n".join(sections) + "\n")
+    return Text(f"gait: Markdown handoff saved to {store.handoff_path}")
 
 
 def unresolved_rows(items: tuple[Unresolved, ...]) -> Text:

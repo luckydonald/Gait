@@ -93,6 +93,11 @@ async def test_restart_opens_paused_progress_and_can_leave_for_continue(stable_u
     saved = seq.store.load_operation()
     assert saved and saved.phase == paused.phase and saved.index == paused.index
     assert saved.paused_at and seq.store.message_path.is_file()
+    assert str(seq.store.handoff_path) in app.exit_message
+    handoff = seq.store.handoff_path.read_text(encoding="utf-8")
+    assert handoff.startswith("# Gait continuation\n")
+    assert f"Operation worktree: {paused.worktree}" in handoff
+    assert "## Unresolved files" not in handoff
 
 
 async def test_conflict_mode_is_shared_and_persisted(stable_ui: DemoRepo) -> None:
@@ -133,6 +138,7 @@ async def test_abort_cli_restores_saved_operation(isolated_demo: DemoRepo) -> No
     seq = Sequencer(repo)
     await seq.start(await plan_for(repo, "rebase"))
     assert (await seq.advance(RunControl(True))).phase == "paused"
+    seq.store.handoff_path.write_text("# Gait continuation\n", encoding="utf-8")
     executable = Path(sys.executable).with_name("gait")
 
     result = subprocess.run([executable, "abort"], cwd=demo.main, text=True, capture_output=True)
@@ -140,6 +146,7 @@ async def test_abort_cli_restores_saved_operation(isolated_demo: DemoRepo) -> No
     assert result.returncode == 0
     assert result.stdout.startswith("gait: rebase aborted. feature/polls restored from bak/")
     assert seq.store.load_operation() is None
+    assert not seq.store.handoff_path.exists()
     assert await repo.resolve("feature/polls") == demo.branch_tip
     assert await repo.resolve("deploy4") == demo.main_tip
 

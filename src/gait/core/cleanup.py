@@ -61,7 +61,7 @@ class Cleanup:
             ),
             CleanupStep(
                 "remove state", "Remove .gait operation state",
-                "Removes state.json, commit-msg.txt and editor links." if state else "No saved operation belongs to this branch.",
+                "Removes state.json, commit-msg.txt, continue.md and editor links." if state else "No saved operation belongs to this branch.",
                 state is None,
             ),
         )

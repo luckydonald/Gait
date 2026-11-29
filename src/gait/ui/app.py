@@ -39,7 +39,7 @@ from gait.core.rewrite import initial_messages, pushed_commits
 from gait.core.transfer import push_transfer, start_transfer, transfer_source
 from gait.core.shorten import shorten_branch
 from gait.core.state import CommitEdit, OperationState, StateStore, UiState, atomic_write
-from gait.output.continue_text import handoff
+from gait.output.continue_text import handoff, save_handoff
 from gait.ui import editing
 from gait.ui.dialogs.base_direction import BaseDirectionDialog
 from gait.ui.dialogs.cherry import CherryDialog, CherryRequest
@@ -713,7 +713,10 @@ class GaitApp(App[None]):
             state, paths = await prepare_handoff(self.view.repo)
             self.operation = state
             target = self.view.repo.root if self.transfer_origin else None
-            self.exit_output = handoff(state, paths, StateStore(self.view.repo), self.view.repo.root, target=target)
+            store = StateStore(self.view.repo)
+            notice = save_handoff(state, paths, store, self.view.repo.root)
+            self.exit_output = handoff(state, paths, store, self.view.repo.root, target=target)
+            self.exit_output.append("\n\n").append_text(notice)
             self.exit_message = self.exit_output.plain
             self.persist_ui()
             self.exit()

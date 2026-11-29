@@ -14,8 +14,9 @@ from gait.core.continuation import NoOperation, continue_operation, pending_sha,
 from gait.core.git.repo import Repository
 from gait.core.replay_worktrees import DestinationMoved
 from gait.core.sequencer import Sequencer
+from gait.core.state import StateStore
 from gait.output.cleanup_text import cleanup_command
-from gait.output.continue_text import console_output, continuation_report, destination_moved_report, no_terminal, status_report
+from gait.output.continue_text import console_output, continuation_report, destination_moved_report, no_terminal, save_handoff, status_report
 
 COMMANDS = {"continue", "resolve", "abort", "status"}
 
@@ -43,9 +44,13 @@ async def command(action: str, path: Path, color: str, *, restack: bool = False)
         result = await continue_operation(repo)
         if before_restack is not None:
             result = replace(result, before=before_restack)
-        if result.after.phase == "conflict" and result.after.draft_step != pending_sha(result.after):
-            await prepare_handoff(repo)
-        console_output(continuation_report(result), color)
+        output = continuation_report(result)
+        if result.after.phase == "conflict":
+            state, paths = result.after, result.unresolved
+            if state.draft_step != pending_sha(state):
+                state, paths = await prepare_handoff(repo)
+            output.append("\n").append_text(save_handoff(state, paths, StateStore(repo), repo.root))
+        console_output(output, color)
         return int(bool(result.unresolved))
     except NoOperation as error:
         console_output(Text(f"gait: {error}", style="red"), color, error=True)
