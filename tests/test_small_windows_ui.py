@@ -15,6 +15,7 @@ from gait.ui.dialogs.base_direction import BaseDirectionDialog
 from gait.ui.dialogs.cherry import CherryDialog
 from gait.ui.dialogs.path_picker import PathPicker
 from gait.ui.dialogs.resume import ResumeDialog
+from gait.ui.screens.remotes import Remotes
 from gait.ui.screens.worktrees import Worktrees
 from gait.ui.widgets.chrome import KeyFooter
 from gait.ui.widgets.fitted_pane import FittedPane
@@ -225,6 +226,6 @@ async def test_action_menu_keeps_choices_and_footer_visible(stable_ui: DemoRepo,
         if app.active_operation:
             assert dialog.listing.selected and dialog.listing.selected.label.plain.strip() == "A) abort"
             await pilot.press("up", "up")
-        assert dialog.listing.selected and dialog.listing.selected.label.plain.strip() == "w) worktrees & workspaces"
+        assert dialog.listing.selected and dialog.listing.selected.label.plain.strip() == "o) remotes"
         await pilot.press("enter")
-        assert isinstance(app.screen, Worktrees)
+        assert isinstance(app.screen, Remotes)

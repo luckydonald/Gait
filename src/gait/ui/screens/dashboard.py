@@ -28,7 +28,7 @@ from gait.ui.widgets.commit_text import column, commit_label
 from gait.ui.widgets.drill_panes import DrillFilesPane, DrillTextPane
 from gait.ui.widgets.select_list import Row, SelectList
 
-CHECKOUT_ACTIONS = {"rebase", "merge", "base", "log", "fetch", "pull"}
+CHECKOUT_ACTIONS = {"rebase", "merge", "base", "log", "fetch", "pull", "remotes"}
 CHECKOUT_BINDINGS = {f"command({name!r})" for name in CHECKOUT_ACTIONS} | {"worktrees", "fast_forward_or_fetch"}
 OPEN_REPOSITORY_PATH = "open-path"
 REPOSITORY_PREVIEW = "repository-preview"
@@ -69,6 +69,7 @@ class Dashboard(BindingLabels, ListScreen):
         Binding("f", "fast_forward_or_fetch", "fetch --all"),
         Binding("F", "command('fetch')", "fetch --all", key_display="F"),
         Binding("p", "command('pull')", "pull"),
+        Binding("o", "command('remotes')", "remotes"),
         Binding("a", "actions", "actions"),
         Binding("left", "drill(-1)", "navigate panes", key_display="←→"),
         Binding("right", "drill(1)", "navigate panes", key_display="←→"),

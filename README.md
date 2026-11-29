@@ -35,6 +35,10 @@ Press `a` from worktrees through the file diff to see actions for the selected c
 Use the numbers 1–6, the displayed letter, or ↑/↓ and Enter to select an action. Press Esc or `a` to close the menu.
 Below 60 columns or 25 rows, the footer shows `a` in place of the individual checkout shortcuts. The shortcuts still work on the worktree and commit-list panes.
 
+Press `o` from worktrees or commits, or choose **remotes** in the action menu.
+Remotes shows the fetch URL and the incoming (↓) and outgoing (↑) commits for each local branch tracking a remote branch.
+Press Enter to open a remote branch's history, `f` to fetch all remotes, or `p` to pull the current branch.
+
 ## Resolve conflicts
 
 Use ←/→ in operation setup to choose **direct editor** or **continue mode**. Gait remembers the last choice for this repository across rebase, merge, and cherry-pick setup.

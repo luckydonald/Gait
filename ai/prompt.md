@@ -1773,3 +1773,46 @@ Server: srv_7-lEIHx6hO-F
 &lt;/agent-response&gt;
 </paseo-system>
 
+❯ Task Notification:
+> - Task `bjdqjzbch` <kbd>completed</kbd>
+> - Tool `toolu_01GzTs4WVwNVJDxGP1Mj961P`
+> - > Background command "Wait for Codex to finish Phase 4" completed (exit code 0)
+> - [Query (`77` chars, `77 B`)](output/agents/030.bjdqjzbch/prompt.md)
+> - [Answer (`3002` chars, `2.95 KB`)](output/agents/030.bjdqjzbch/result.md)
+> - [Raw log (`3885` chars, `3.81 KB`)](/private/tmp/claude-501/-Users-user-Documents-programming-Python-Gait/e7032fd3-3877-42fe-9c7d-1617373fff39/tasks/bjdqjzbch.output)
+
+❯ <paseo-system version="1" kind="agent-notification" source-agent-id="0ec9348a-6319-4a34-a354-0ba40efc1f4b" message-id="32c7c2c8-244d-4814-a410-e96c9e404820" source-server-id="srv_7-lEIHx6hO-F" source-agent-title="Gait: drill-down split panes" event="finished">
+Agent 0ec9348a-6319-4a34-a354-0ba40efc1f4b (Gait: drill-down split panes) finished.
+
+Server: srv_7-lEIHx6hO-F
+
+&lt;agent-response&gt;
+---
+
+Phase 4 is complete and left uncommitted on `mane`. `o` opens Remotes from worktrees, commits, or the action menu. The screen shows credential-redacted fetch URLs and incoming and outgoing counts for each tracking branch. It refreshes after fetch and pull. F11 returns remote history to the split view with the same branch and commit selected, including the main upstream.
+
+**Changed files**
+
+- Core and UI — `core/remotes.py`, `ui/screens/remotes.py`, `ui/app.py`, `ui/screens/dashboard.py`, `ui/dialogs/actions.py`, and `ui/dialogs/help.py`.
+- Tests — `test_remotes.py`, `test_remotes_ui.py`, `test_action_menu_ui.py`, and `test_small_windows_ui.py`. Added three snapshots and updated seven.
+- Docs — `README.md`, `CLAUDE.md`, and `CHANGELOG.md`.
+
+**Verification**
+
+- `uv run pytest --basetemp=…` passed with **309 tests and 98 snapshots**. The live Paseo test skipped because `paseo status` returned `EPERM`, the same sandbox skip as in Phase 3.
+- The initial targeted run hit Git’s existing rejection of overlapping names in `git remote add`. With the overlapping names set directly in the fixture’s Git config, the tracking test passed. The snapshot check then found only the ten expected differences, and all ten passed after the targeted `--snapshot-update` run. I reviewed each diff.
+- `uv run pyright` and `git diff --check` passed.
+- Reviewed Pilot renders at 39×21, 51×21, and 100×30. A real PTY run verified the arrow keys and F11 from main-upstream history.
+
+I removed the temporary verification directory. No Phase 4 deviations.
+&lt;/agent-response&gt;
+</paseo-system>
+
+❯ Task Notification:
+> - Task `bx2e6b1a9` <kbd>completed</kbd>
+> - Tool `toolu_01BZSQ1hj8NSHjdeEjXQFArg`
+> - > Background command "Wait for Codex to finish Phase 5" completed (exit code 0)
+> - [Query (`77` chars, `77 B`)](output/agents/031.bx2e6b1a9/prompt.md)
+> - [Answer (`2805` chars, `2.75 KB`)](output/agents/031.bx2e6b1a9/result.md)
+> - [Raw log (`2805` chars, `2.75 KB`)](/private/tmp/claude-501/-Users-user-Documents-programming-Python-Gait/e7032fd3-3877-42fe-9c7d-1617373fff39/tasks/bx2e6b1a9.output)
+

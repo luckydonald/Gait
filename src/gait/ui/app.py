@@ -63,6 +63,7 @@ from gait.ui.screens.preview import OperationPreview
 from gait.ui.screens.progress import Progress
 from gait.ui.screens.pull import PullScreen
 from gait.ui.screens.recent import RecentCommits
+from gait.ui.screens.remotes import Remotes
 from gait.ui.screens.rename import RenameReview
 from gait.ui.screens.repository_view import CheckoutRow, RepositoryView, load_repository_view
 from gait.ui.screens.result import OperationResult
@@ -400,6 +401,10 @@ class GaitApp(App[None]):
             if isinstance(screen, GaitScreen):
                 screen.reason("This row has no Git commits.")
             return
+        await self.show_commits(ref, checkout_key=row.key)
+
+    async def show_commits(self, ref: str, *, checkout_key: str | None = None) -> None:
+        screen = self.screen
         try:
             commits = await self.view.repo.log(ref)
             in_main = await self.commits_in_main(commits)
@@ -408,7 +413,7 @@ class GaitApp(App[None]):
                 screen.reason(str(error))
         else:
             if self.screen is screen:
-                self.push_history(CommitList(ref, commits, in_main=in_main, checkout_key=row.key))
+                self.push_history(CommitList(ref, commits, in_main=in_main, checkout_key=checkout_key))
 
     async def show_commit_details(self, commit: Commit) -> None:
         screen = self.screen
@@ -454,6 +459,8 @@ class GaitApp(App[None]):
             await self.show_base(screen)
         elif name == "fetch":
             self.push_screen(FetchScreen())
+        elif name == "remotes":
+            self.push_screen(Remotes())
         elif name == "pull":
             self.show_pull(screen)
         elif name == "cleanup" and row and row.branch and not row.branch.remote:
@@ -896,7 +903,7 @@ class GaitApp(App[None]):
         await self.refresh_repo(repo or origin or self.view.repo)
         self.store = StateStore(self.view.repo)
         self.operation = self.store.load_operation()
-        while len(self.screen_stack) > 2:
+        while len(self.screen_stack) > 2 and not isinstance(self.screen, Remotes):
             await self.pop_screen()
 
     def leave_for_continue(self) -> None:

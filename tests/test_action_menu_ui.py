@@ -60,7 +60,7 @@ async def test_number_and_letter_shortcuts_run_the_same_local_actions(
         assert [row.label.plain for row in menu.listing.rows[:6]] == [
             f"{number}  {letter}) {label}" for number, letter, _, label in SHORTCUTS
         ]
-        assert {entry.action for entry, _ in menu.options[6:]} == {"log", "worktrees"}
+        assert {entry.action for entry, _ in menu.options[6:]} == {"log", "worktrees", "remotes"}
         await pilot.press("c", "A")
         assert current_screen(app) is menu
         await pilot.press("a")

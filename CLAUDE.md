@@ -28,6 +28,9 @@ Set it to a disposable directory before launching Gait from a manual test script
 The action menu in `src/gait/ui/dialogs/actions.py` uses the dashboard's selected checkout.
 The dashboard handles unavailable actions before delegating to `GaitApp.dashboard_action`. Compact footer labels are determined separately from key availability.
 
+`src/gait/ui/screens/remotes.py` reloads branch tracking when its screen resumes, and reuses the commit, fetch, and pull screens.
+`src/gait/core/remotes.py` matches remote refs to the longest configured remote name and strips credentials from displayed fetch URLs.
+
 ## Cleanup and continuation
 
 - `src/gait/core/cleanup.py` owns the cleanup order and rechecks the refs and worktree before each action. Both the terminal UI and shell command use it.

@@ -25,7 +25,7 @@ class ActionEntry:
 class ActionMenu(PickerDialog[ActionEntry]):
     BINDINGS: ClassVar[list[BindingType]] = [
         Binding("escape,a", "cancel", "close", key_display="esc/a"),
-        *[Binding(key, f"shortcut({key!r})", show=False) for key in "123456rmbfFpxlwcA"],
+        *[Binding(key, f"shortcut({key!r})", show=False) for key in "123456rmbfFpxlwocA"],
     ]
 
     def __init__(self, checkout: CheckoutRow | None, main: str, *, operation_in_progress: bool) -> None:
@@ -49,7 +49,11 @@ class ActionMenu(PickerDialog[ActionEntry]):
         ]
         if remote:
             entries.append(ActionEntry("fast-forward", "f", "fast-forward", unavailable=busy))
-        entries.extend((ActionEntry("log", "l", "commits"), ActionEntry("worktrees", "w", "worktrees & workspaces")))
+        entries.extend((
+            ActionEntry("log", "l", "commits"),
+            ActionEntry("worktrees", "w", "worktrees & workspaces"),
+            ActionEntry("remotes", "o", "remotes"),
+        ))
         if operation_in_progress:
             entries.extend((ActionEntry("resume", "c", "continue"), ActionEntry("abort", "A", "abort")))
         heading = f"Actions · {checkout.name}" if checkout else "Actions"
