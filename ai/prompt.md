@@ -1853,3 +1853,6 @@ Tip: when you need the user to run a command, put it alone in a ```sh run block 
 > </details>
 >
 
+❯ Fix [@`ai/errors/1.md`](./errors/1.md) - we need to run `sync_settings.py` automatically, if a settings file got touched. Note, this is a `base/base` specific, which we need to handle, but at the same time other users will not have this.
+Follow the general [/todo-loop](./skills/todo-loop/SKILL.md) without touching todos, so no sync etc. The text is the todo. Note that in the root git of this worktree there's an agent already working with possible local changes, which can be ignored as we'll eventually rebase this branch on top once it's done.
+
