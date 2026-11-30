@@ -1915,3 +1915,27 @@ Follow the general [/todo-loop](./skills/todo-loop/SKILL.md) without touching to
 > - [Answer (`853` chars, `853 B`)](output/agents/032.b8mejp4dy/result.md)
 > - [Raw log (`853` chars, `853 B`)](/private/tmp/claude-501/-Users-user--paseo-worktrees-3u8dsrzp-spooky-squid/b4dad2ed-b1d1-4fbc-8acd-da442d10799b/tasks/b8mejp4dy.output)
 
+❯ Alright,
+another special case we should support out-of-the-box, the memory deletion check hook:
+```
+┌─ Operation stopped ───┐
+| ✗ git commit --allow-empty --allow-empty-message --cleanup=verbatim --file=- exited 1
+│ Require marker for memory deletions ....... Failed
+│ - hook id: require-memory-delete-marker
+| - exit code: 1
+|
+| Memory deletions require explicit commit-message markers.
+| Place each marker as a standalone final line after one empty line:
+| Deleted Memory: 2026-07-20-history-master-replay-guards.md
+|
+| Check Claude/Codex settings
+│  sync.........................................................Passed
+|
+| Gait could not sync the settings: this checkout's script is too old. Update base/base.
+└──────────────┘
+```
+
+Again note down the current state (git, branches, commit hashes of the tips) of `~/Documents/programming/Python/ai-usage`, and copy over the relevant `.git/.gait/` files as `ai/errors/2.*.*` in this repository, so I can manually clean up that failed attempt of rebasing onto `base/base`.
+
+Once you open a plan for me to review, I assume I can use the `ai-usage` folder again, removing the failed state.
+

@@ -1,0 +1,10 @@
+diff --git a/scripts/run.sh b/scripts/run.sh
+index f76ad45b..a4c284b9 100755
+--- a/scripts/run.sh
++++ b/scripts/run.sh
+@@ -1,4 +1,4 @@
+-#!/bin/env bash
++#!/usr/bin/env bash
+ 
+ # For the `.desktop` file install command, where to?
+ dot_desktop_install_dir="${HOME}/.local/share/applications"

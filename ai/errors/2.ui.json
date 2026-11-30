@@ -1,0 +1,97 @@
+{
+  "conflict_mode": "direct",
+  "recent_repositories": [],
+  "screens": {
+    "S01": {
+      "selection": "refs/heads/mane",
+      "multi_select": [],
+      "scroll": 0,
+      "filter": "",
+      "expanded": [],
+      "browser_mode": "tree",
+      "directory": ""
+    },
+    "S01-commits": {
+      "selection": "e32020cde64e2d82d087ca24e718327db216d084",
+      "multi_select": [],
+      "scroll": 0,
+      "filter": "",
+      "expanded": [],
+      "browser_mode": "tree",
+      "directory": ""
+    },
+    "S01-files": {
+      "selection": null,
+      "multi_select": [],
+      "scroll": 0,
+      "filter": "",
+      "expanded": [],
+      "browser_mode": "tree",
+      "directory": ""
+    },
+    "S03": {
+      "selection": "start",
+      "multi_select": [],
+      "scroll": 0,
+      "filter": "",
+      "expanded": [],
+      "browser_mode": "tree",
+      "directory": ""
+    },
+    "S05a": {
+      "selection": "969664ea308bbaafc28bcfe60d010c4c6985d125",
+      "multi_select": [],
+      "scroll": 0,
+      "filter": "",
+      "expanded": [],
+      "browser_mode": "tree",
+      "directory": ""
+    },
+    "checkout-changes": {
+      "selection": "file:ai/initial.md",
+      "multi_select": [],
+      "scroll": 0,
+      "filter": "",
+      "expanded": [],
+      "browser_mode": "tree",
+      "directory": ""
+    },
+    "S05": {
+      "selection": null,
+      "multi_select": [],
+      "scroll": 0,
+      "filter": "",
+      "expanded": [],
+      "browser_mode": "tree",
+      "directory": ""
+    },
+    "S06": {
+      "selection": null,
+      "multi_select": [],
+      "scroll": 0,
+      "filter": "",
+      "expanded": [],
+      "browser_mode": "tree",
+      "directory": ""
+    },
+    "S08": {
+      "selection": ".codex/rules/generated.rules",
+      "multi_select": [],
+      "scroll": 0,
+      "filter": "",
+      "expanded": [],
+      "browser_mode": "conflicts",
+      "directory": ""
+    },
+    "S09": {
+      "selection": "2",
+      "multi_select": [],
+      "scroll": 125,
+      "filter": "",
+      "expanded": [],
+      "browser_mode": "tree",
+      "directory": ".codex/rules/generated.rules"
+    }
+  },
+  "version": 1
+}

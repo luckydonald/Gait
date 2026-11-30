@@ -1,0 +1,17 @@
+%% Rebase mane → base/base %%
+%% Pending commit aca99cd6f1767deb40da48e79838b18b9bb5c653 %%
+
+%% Edit commit message and/or metadata below %%
+
+[claude|codex] tool permissions: ai: Run: Allowlisted `ai-usage provider`/`ruff check` commands used during the claude provider split.
+
+Learned Bash permissions for `ai-usage provider list`, `ai-usage provider status:*` (incl. the `claude statusline --no-input` smoke check), and `ruff check:*` (incl. the exact split-verification invocation), synced across `.claude/settings.json`, `ai/tool-settings/settings.json`, and the generated Codex rules.
+
+| Git Attribute | Value |
+| ------------- | ----- |
+| Author Name | `Lucky Lucy` |
+| Author Mail | `2.2026._.code@luckydonald.de` |
+| Author Date | `2026-07-24T01:08:54+02:00` |
+| Commit Name | `Lucky Lucy` |
+| Commit Mail | `m1-mac-2024._.code@luckydonald.de` |
+| Commit Date | `2026-11-05T01:02:29+01:00` |
