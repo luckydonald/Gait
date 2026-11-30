@@ -109,7 +109,7 @@ Patch transfers and rebases started with Git are left unchanged, because `git am
 
 ### Commit message trailers
 
-The base repository also rejects commit messages containing `Co-Authored-By` or `Claude-Session`, which older commits often do.
+The base repository also rejects commit messages with a `Co-Authored-By` or `Claude-Session` git trailer, which older commits often have.
 When such a commit fails in a rebase, merge or cherry-pick, Gait shows the lines it would remove and the message which is left.
 Choose **remove and commit**, or **remove from all further commits** to not be asked again during this operation.
 In the shell, run one of these.
@@ -119,9 +119,10 @@ gait continue --remove-trailers
 gait continue --remove-all-trailers
 ```
 
-Only lines which start with the trailer name are removed, never the subject line.
-If the message mentions a trailer anywhere else, Gait says so with the failure and changes nothing.
+Only real trailers are removed, as far as `git interpret-trailers` recognises them at the end of the message.
+A message which only names one in its subject or text is accepted and stays unchanged.
 As with the memory markers, the checkout's own hook script decides, so it has to offer `check_message`.
+An older version of that script rejects every mention, which Gait reports with the failure if removing lines can't fix it.
 Patch transfers and rebases started with Git don't run this hook.
 
 ## Develop

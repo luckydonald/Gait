@@ -279,9 +279,34 @@ async def test_unusable_script_only_warns(trailer_repo: TrailerRepo, script: str
     assert "rejected" in str(failure.value) and not sequencer.active_state().trailer_review
 
 
-async def test_mention_in_the_text_is_explained(trailer_repo: TrailerRepo) -> None:
-    trailer_repo.branch(f"Explain\n\nAbout the Claude-Session trailer.\n\n{AUTHOR}")
+async def test_mention_in_the_text_is_left_alone(trailer_repo: TrailerRepo) -> None:
+    mention = "Explain\n\nAbout the Claude-Session trailer."
+    trailer_repo.branch(f"{mention}\n\n{AUTHOR}")
     trailer_repo.install_hook()
+    sequencer = await start(trailer_repo)
+    with pytest.raises(TrailerReview) as review:
+        await sequencer.advance()
+    assert review.value.removed == (AUTHOR,)
+
+    result = await continue_operation(sequencer.repo, trailer_choice="remove")
+
+    assert result.after.phase == "completed"
+    assert trailer_repo.message() == mention
+
+
+MENTION_SCRIPT = """API_VERSION = 1
+
+
+def check_message(message):
+    return {"removed": [], "message": message, "remaining": ["Claude-Session"], "rejection": "rejected"}
+"""
+
+
+async def test_rejection_which_removing_lines_cannot_fix_is_explained(trailer_repo: TrailerRepo) -> None:
+    write(trailer_repo.main, TRAILER_SCRIPT.as_posix(), MENTION_SCRIPT)
+    git(trailer_repo.main, trailer_repo.demo.env, "commit", "-qam", "Change the script")
+    trailer_repo.branch("Explain")
+    add_hook(trailer_repo, "commit-msg", "echo rejected >&2\nexit 1")
     sequencer = await start(trailer_repo)
 
     with pytest.raises(OperationError, match="mentions Claude-Session outside of a trailer line"):

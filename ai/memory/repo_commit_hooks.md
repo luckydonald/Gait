@@ -8,7 +8,7 @@ metadata:
   modified: 2026-09-09T00:00:00.000Z
 ---
 
-Repo's pre-commit hook "Reject Co-Authored-By / Claude-Session trailers in commit messages" (`scripts/°base/git/hooks/commit/reject_co_authored_by.py`) fails any commit whose message contains a `Co-Authored-By:` or `Claude-Session:` line.
+Repo's pre-commit hook "Reject Co-Authored-By / Claude-Session trailers in commit messages" (`scripts/°base/git/hooks/commit/reject_co_authored_by.py`) fails any commit whose message has a `Co-Authored-By` or `Claude-Session` git trailer, as `git interpret-trailers` sees it at the end of the message. Naming them in the subject or text is accepted.
 
 `ai/settings/settings.json` sets `"allowCoAuthoredEtc": false`; `render_claude` in `scripts/°base/ai/settings/°settings_lib/hooks.py` passes that through into `.claude/settings.json`'s native `includeCoAuthoredBy` key (rendered by `scripts/°base/ai/settings/sync.py`), which suppresses Claude Code's own default "🤖 Generated with Claude Code" / `Co-Authored-By:` footer at the source. The `Claude-Session:` line has no such native toggle — the hook is the only backstop for it.
 
