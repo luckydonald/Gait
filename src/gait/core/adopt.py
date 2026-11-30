@@ -6,6 +6,7 @@ from uuid import uuid4
 from gait.core.git.inprogress import GitOperation, detect_operation
 from gait.core.git.repo import Repository
 from gait.core.git.runner import CommandError
+from gait.core.memory_markers import MemoryCheck, MemoryReview, MessageCheck, settle_markers
 from gait.core.operation import OperationError
 from gait.core.replay_worktrees import operation_checkout
 from gait.core.settings_sync import SettingsChoice, SettingsReview, settle_settings
@@ -77,8 +78,21 @@ async def adopt_operation(repo: Repository, path: Path) -> OperationState:
         return state
 
 
+async def mark_merge_message(repo: Repository, state: OperationState, confirmed: bool) -> MemoryCheck:
+    """Complete the message which `git … --continue` is going to commit."""
+    path = repo.git_dir / "MERGE_MSG"
+    try:
+        message = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeError):
+        return MemoryCheck(MessageCheck(missing=(), message=""))
+    check = await settle_markers(repo, state, state.source_head, message, confirmed=confirmed)
+    if check.result.missing:
+        atomic_write(path, check.result.message)
+    return check
+
+
 async def continue_adopted(
-    repo: Repository, state: OperationState, settings_choice: SettingsChoice | None = None,
+    repo: Repository, state: OperationState, settings_choice: SettingsChoice | None = None, *, confirm_memory: bool = False,
 ) -> OperationState:
     store = StateStore(repo)
     with store.operation_lock():
@@ -90,32 +104,38 @@ async def continue_adopted(
         if (await checkout.status()).unmerged:
             return current
         if operation is not None:
+            markers: tuple[str, ...] = ()
             try:
-                warning = await settle_settings(checkout, current, current.source_head, settings_choice)
-            except SettingsReview as error:
+                settings_warning = await settle_settings(checkout, current, current.source_head, settings_choice)
+                pending = current.edits.get("merge" if current.kind == "merge" else current.source_head)
+                env = {"GIT_EDITOR": "true", "GIT_SEQUENCE_EDITOR": "true"}
+                if pending:
+                    if pending.message is not None:
+                        message = pending.message if pending.message.endswith("\n") else pending.message + "\n"
+                        atomic_write(checkout.git_dir / "MERGE_MSG", message)
+                        rebase_message = checkout.git_dir / "rebase-merge" / "message"
+                        if rebase_message.is_file():
+                            atomic_write(rebase_message, message)
+                    values = {
+                        "GIT_AUTHOR_NAME": pending.author_name,
+                        "GIT_AUTHOR_EMAIL": pending.author_email,
+                        "GIT_AUTHOR_DATE": pending.author_date,
+                        "GIT_COMMITTER_NAME": pending.committer_name,
+                        "GIT_COMMITTER_EMAIL": pending.committer_email,
+                        "GIT_COMMITTER_DATE": pending.committer_date,
+                    }
+                    env.update({key: value for key, value in values.items() if value is not None})
+                memory_warning = ""
+                # `git rebase --continue` doesn't run the commit-msg hook.
+                if current.kind != "rebase":
+                    memory = await mark_merge_message(checkout, current, confirm_memory)
+                    markers, memory_warning = memory.result.markers, memory.warning
+            except (SettingsReview, MemoryReview) as error:
                 current.last_error = str(error)
                 store.save_operation(current)
                 raise
             current.last_error = ""
             store.save_operation(current)
-            pending = current.edits.get("merge" if current.kind == "merge" else current.source_head)
-            env = {"GIT_EDITOR": "true", "GIT_SEQUENCE_EDITOR": "true"}
-            if pending:
-                if pending.message is not None:
-                    message = pending.message if pending.message.endswith("\n") else pending.message + "\n"
-                    atomic_write(checkout.git_dir / "MERGE_MSG", message)
-                    rebase_message = checkout.git_dir / "rebase-merge" / "message"
-                    if rebase_message.is_file():
-                        atomic_write(rebase_message, message)
-                values = {
-                    "GIT_AUTHOR_NAME": pending.author_name,
-                    "GIT_AUTHOR_EMAIL": pending.author_email,
-                    "GIT_AUTHOR_DATE": pending.author_date,
-                    "GIT_COMMITTER_NAME": pending.committer_name,
-                    "GIT_COMMITTER_EMAIL": pending.committer_email,
-                    "GIT_COMMITTER_DATE": pending.committer_date,
-                }
-                env.update({key: value for key, value in values.items() if value is not None})
             result = await checkout.git.run(
                 "-c", "merge.conflictStyle=diff3", operation.kind, "--continue",
                 env=env, check=False,
@@ -126,14 +146,24 @@ async def continue_adopted(
                 next_state.operation_id = current.operation_id
                 next_state.resolutions = current.resolutions
                 next_state.settings_synced = current.settings_synced
+                next_state.memory_markers = current.memory_markers
+                if markers:
+                    next_state.memory_markers[current.source_head] = list(markers)
                 store.save_operation(next_state)
                 return next_state
             if result.returncode:
-                if warning:
-                    raise OperationError(f"{CommandError(result)}\n{warning}")
+                current.settings_skipped = ""
+                store.save_operation(current)
+                if warnings := [text for text in (settings_warning, memory_warning) if text]:
+                    raise OperationError("\n".join((str(CommandError(result)), *warnings)))
                 raise CommandError(result)
+            if markers:
+                current.memory_markers[current.source_head] = list(markers)
         current.phase = "completed"
         current.settings_review = ""
+        current.settings_skipped = ""
+        current.memory_review = ""
+        current.memory_confirmed = ""
         current.result_head = await checkout.resolve("HEAD")
         store.save_operation(current)
         return current

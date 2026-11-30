@@ -16,6 +16,7 @@ from textual.widgets import Input, Static
 from gait.core.git.inprogress import detect_operation
 from gait.core.git.repo import Repository, StatusEntry
 from gait.core.git.runner import CommandError
+from gait.core.memory_markers import check_message
 from gait.core.operation import OperationError
 from gait.core.settings_sync import SettingsChoice, SettingsReport, sync_settings
 from gait.core.shorten import shortest_path
@@ -273,6 +274,7 @@ class CheckoutChanges(BindingLabels, ListScreen):
         except (OSError, RuntimeError) as error:
             self.reason(str(error))
             return
+        deletions = await check_message(self.repo, "")
 
         async def commit(message: str | None) -> None:
             if message is None:
@@ -281,14 +283,17 @@ class CheckoutChanges(BindingLabels, ListScreen):
                 await self.verify_checkout()
                 if await self.staged_snapshot() != expected:
                     raise OperationError("Staged changes changed while entering the message. Review them and try again.")
-                await self.repo.git.run("commit", "-m", message)
+                completed = await check_message(self.repo, message)
+                if completed.result.markers != deletions.result.markers:
+                    raise OperationError("The memory deletion markers changed. Review them and try again.")
+                await self.repo.git.run("commit", "-m", completed.result.message)
                 self.head = await self.repo.resolve("HEAD")
                 await self.refresh_files()
                 self.clear_reason()
             except (OSError, RuntimeError) as error:
-                self.reason(f"{error}\n{warning}" if warning else str(error))
+                self.reason("\n".join(text for text in (str(error), warning, deletions.warning) if text))
 
-        self.gait.push_screen(StagedCommitDialog(self.staged), commit)
+        self.gait.push_screen(StagedCommitDialog(self.staged, deletions.result.markers), commit)
 
     async def action_autostash(self) -> None:
         if self.autostash is None or not self.entries:
@@ -365,18 +370,31 @@ class CheckoutDiff(GaitScreen):
 class StagedCommitDialog(ModalScreen[str]):
     BINDINGS: ClassVar[list[BindingType]] = [
         Binding("enter", "submit", "commit", key_display="⏎"),
+        Binding("up", "scroll(-1)", "scroll markers", key_display="↑↓", priority=True),
+        Binding("down", "scroll(1)", "scroll markers", key_display="↑↓", priority=True),
         Binding("escape", "cancel", "cancel", key_display="esc"),
     ]
 
-    def __init__(self, count: int) -> None:
+    def __init__(self, count: int, markers: tuple[str, ...] = ()) -> None:
         super().__init__(classes="gait-modal")
         self.count = count
+        self.markers = markers
 
     def compose(self) -> ComposeResult:
-        with Vertical(id="confirm-frame"):
+        with Vertical(id="confirm-frame", classes="destructive" if self.markers else ""):
             yield Static(f" Commit {self.count} staged file(s)")
+            if self.markers:
+                yield Static(" Deletes memories. Adds to the message:")
+                with VerticalScroll(id="staged-markers", can_focus=False):
+                    yield Static("\n".join(self.markers), markup=False)
             yield Input(placeholder="Commit message")
         yield KeyFooter()
+
+    def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
+        return action != "scroll" or bool(self.markers)
+
+    def action_scroll(self, direction: int) -> None:
+        self.query_one("#staged-markers", VerticalScroll).scroll_relative(y=direction, animate=False, immediate=True)
 
     def on_mount(self) -> None:
         self.query_one(Input).focus()

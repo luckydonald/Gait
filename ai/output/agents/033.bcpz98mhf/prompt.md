@@ -1,0 +1,1 @@
+Background command "Run the whole test suite in the background" completed (exit code 0)

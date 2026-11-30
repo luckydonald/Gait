@@ -76,14 +76,25 @@ async def apply_step(repo: Repository, state: OperationState, sha: str) -> tuple
     return (await repo.status()).unmerged, notes
 
 
-async def commit_step(repo: Repository, state: OperationState, sha: str) -> str:
-    edit = state.edits.get(MERGE_MESSAGE if state.kind == "merge" else sha, CommitEdit())
-    env: dict[str, str] = {}
+def step_edit(state: OperationState, sha: str) -> CommitEdit:
+    return state.edits.get(MERGE_MESSAGE if state.kind == "merge" else sha, CommitEdit())
+
+
+async def commit_message(repo: Repository, state: OperationState, sha: str) -> str:
+    """The message of step `sha`, either edited by the user or taken from the original commit."""
+    edit = step_edit(state, sha)
+    if edit.message is not None:
+        return edit.message
     if state.kind == "merge":
-        message = f"Merge branch ‘{state.branch}’ into {state.destination}\n"
-    else:
+        return f"Merge branch ‘{state.branch}’ into {state.destination}\n"
+    return await repo.git.text("show", "-s", "--format=format:%B", sha, "--")
+
+
+async def commit_step(repo: Repository, state: OperationState, sha: str, message: str) -> str:
+    edit = step_edit(state, sha)
+    env: dict[str, str] = {}
+    if state.kind != "merge":
         commit = (await repo.log(sha, 1))[0]
-        message = await repo.git.text("show", "-s", "--format=format:%B", sha, "--")
         env = {"GIT_AUTHOR_NAME": commit.author, "GIT_AUTHOR_EMAIL": commit.email, "GIT_AUTHOR_DATE": commit.authored_at}
     overrides = {
         "GIT_AUTHOR_NAME": edit.author_name,
@@ -94,8 +105,6 @@ async def commit_step(repo: Repository, state: OperationState, sha: str) -> str:
         "GIT_COMMITTER_DATE": edit.committer_date,
     }
     env.update({key: value for key, value in overrides.items() if value is not None})
-    if edit.message is not None:
-        message = edit.message
     args = ["commit", "--allow-empty", "--allow-empty-message", "--cleanup=verbatim", "--file=-"]
     payload = message if message.endswith("\n") else message + "\n"
     await repo.git.run(*args, input_data=payload.encode("utf-8", errors="surrogateescape"), env=env)

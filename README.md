@@ -70,6 +70,7 @@ Gait is compatible with repositories built on [luckydonald/base](https://github.
 - Updating a branch from `base/base` suggests a merge or a rebase, depending on how the branch got the base before.
 - Conflicts in the `ai/prompt.md` logs are merged automatically.
 - The AI tool settings are synced before committing, so that the settings check of the pre-commit hook passes.
+- Deleted memory files get their `Deleted Memory:` line, so that the commit message hook accepts the commit.
 
 ### AI tool settings sync
 
@@ -87,6 +88,24 @@ gait continue --skip-settings-sync
 
 **commit staged…** in the checkout changes screen offers the same preview before asking for the commit message.
 Patch transfers are left unchanged, because `git am` doesn't run the pre-commit hook.
+
+### Memory deletion markers
+
+The base repository rejects a commit which deletes a memory file, unless its message ends with a `Deleted Memory: <name>.md` line per file.
+When a rebase, merge or cherry-pick replays such a deletion without the line, Gait adds it and commits.
+It asks the checkout's own hook script which lines are missing, so the script has to be recent enough to offer `check_message`.
+In a rebase, that is the script of the destination branch and the commits replayed so far.
+An older or broken script is skipped, and its warning is shown if the commit then fails.
+
+If the commit deletes a memory file which the original change kept, for example after resolving a conflict or in a revert, Gait stops and shows the diff.
+Choose **add markers and commit** in the terminal UI, or run this in the shell.
+
+```sh
+gait continue --confirm-memory-deletion
+```
+
+**commit staged…** in the checkout changes screen lists the lines it will add below your message.
+Patch transfers and rebases started with Git are left unchanged, because `git am` and `git rebase --continue` don't run the commit message hook.
 
 ## Develop
 

@@ -125,7 +125,9 @@ async def read_status(repo: Repository) -> tuple[OperationState | None, tuple[Un
     return state, ()
 
 
-async def continue_operation(repo: Repository, settings_choice: SettingsChoice | None = None) -> ContinueResult:
+async def continue_operation(
+    repo: Repository, settings_choice: SettingsChoice | None = None, *, confirm_memory: bool = False,
+) -> ContinueResult:
     store = StateStore(repo)
     state = store.load_operation()
     if state is None or state.phase == "completed":
@@ -159,8 +161,9 @@ async def continue_operation(repo: Repository, settings_choice: SettingsChoice |
     if state.kind == "patch":
         after = await advance_transfer(repo)
     elif state.adopted:
-        after = await continue_adopted(repo, state, settings_choice)
+        after = await continue_adopted(repo, state, settings_choice, confirm_memory=confirm_memory)
     else:
-        after = await Sequencer(repo).advance(RunControl(settings_choice=settings_choice), resume=True)
+        control = RunControl(settings_choice=settings_choice, confirm_memory=confirm_memory)
+        after = await Sequencer(repo).advance(control, resume=True)
     unresolved = await list_unresolved(await operation_repo(repo, after)) if after.phase == "conflict" else ()
     return ContinueResult(before, after, subject, unresolved)

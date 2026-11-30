@@ -72,6 +72,10 @@ class OperationState(BaseModel):
     manual_conflicts: list[str] = Field(default_factory=list)
     settings_synced: dict[str, list[str]] = Field(default_factory=dict)
     settings_review: str = ""
+    settings_skipped: str = ""
+    memory_markers: dict[str, list[str]] = Field(default_factory=dict)
+    memory_review: str = ""
+    memory_confirmed: str = ""
     last_error: str = ""
     replayed: dict[str, str] = Field(default_factory=dict)
     paused_at: str = ""

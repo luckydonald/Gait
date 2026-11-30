@@ -12,13 +12,15 @@ from rich.text import Text
 from gait.core.abort import abort_operation
 from gait.core.continuation import NoOperation, continue_operation, pending_sha, prepare_handoff, read_status
 from gait.core.git.repo import Repository
+from gait.core.memory_markers import MemoryReview
 from gait.core.replay_worktrees import DestinationMoved
 from gait.core.sequencer import Sequencer
 from gait.core.settings_sync import SettingsChoice, SettingsReview
 from gait.core.state import StateStore
 from gait.output.cleanup_text import cleanup_command
 from gait.output.continue_text import (
-    console_output, continuation_report, destination_moved_report, no_terminal, save_handoff, settings_review_report, status_report,
+    console_output, continuation_report, destination_moved_report, memory_review_report, no_terminal, save_handoff,
+    settings_review_report, status_report,
 )
 
 COMMANDS = {"continue", "resolve", "abort", "status"}
@@ -30,6 +32,7 @@ async def abort(path: Path, color: str = "auto") -> int:
 
 async def command(
     action: str, path: Path, color: str, *, restack: bool = False, settings_choice: SettingsChoice | None = None,
+    confirm_memory: bool = False,
 ) -> int:
     try:
         repo = await Repository.open(path)
@@ -46,7 +49,7 @@ async def command(
             sequencer = Sequencer(repo)
             before_restack = sequencer.store.load_operation()
             await sequencer.restack()
-        result = await continue_operation(repo, settings_choice)
+        result = await continue_operation(repo, settings_choice, confirm_memory=confirm_memory)
         if before_restack is not None:
             result = replace(result, before=before_restack)
         output = continuation_report(result)
@@ -65,6 +68,9 @@ async def command(
         return 1
     except SettingsReview as error:
         console_output(settings_review_report(error, path), color, error=True)
+        return 1
+    except MemoryReview as error:
+        console_output(memory_review_report(error, path), color, error=True)
         return 1
     except (OSError, RuntimeError, ValueError) as error:
         console_output(Text(f"gait: {error}", style="red"), color, error=True)
@@ -95,6 +101,10 @@ def main(argv: list[str] | None = None) -> int:
         "--skip-settings-sync", dest="settings_choice", action="store_const", const="skip",
         help="commit without the reviewed AI settings sync (continue only)",
     )
+    parser.add_argument(
+        "--confirm-memory-deletion", action="store_true",
+        help="commit the reviewed memory deletions with their markers (continue only)",
+    )
     parser.add_argument("action", nargs="?", help="checkout path or continue, resolve, abort, status, cleanup")
     parser.add_argument("argument", nargs="?", help="checkout path for a command, or branch for cleanup")
     arguments = parser.parse_intermixed_args(argv)
@@ -104,6 +114,9 @@ def main(argv: list[str] | None = None) -> int:
     settings_choice: SettingsChoice | None = arguments.settings_choice
     if settings_choice and action != "continue":
         parser.error("--sync-settings and --skip-settings-sync require gait continue")
+    confirm_memory: bool = arguments.confirm_memory_deletion
+    if confirm_memory and action != "continue":
+        parser.error("--confirm-memory-deletion requires gait continue")
     color = arguments.color
     argument = arguments.argument
     cleanup_branch = None
@@ -117,7 +130,9 @@ def main(argv: list[str] | None = None) -> int:
     elif action in COMMANDS:
         path = Path(argument) if argument else Path.cwd()
         if action != "resolve":
-            return asyncio.run(command(action, path, color, restack=arguments.restack, settings_choice=settings_choice))
+            return asyncio.run(command(
+                action, path, color, restack=arguments.restack, settings_choice=settings_choice, confirm_memory=confirm_memory,
+            ))
     else:
         if argument is not None:
             parser.error("provide at most one checkout path")

@@ -32,11 +32,11 @@ class SettingsSyncDialog(ModalScreen[SettingsChoice | None]):
         self.report = report
 
     def compose(self) -> ComposeResult:
-        frame = Vertical(id="settings-sync-frame", classes="destructive" if self.report.lossy else "")
+        frame = Vertical(id="settings-sync-frame", classes="review-frame destructive" if self.report.lossy else "review-frame")
         frame.border_title = "Sync AI tool settings?"
         with frame:
-            yield Static(self.summary(), id="settings-sync-summary")
-            with VerticalScroll(id="settings-sync-scroll"):
+            yield Static(self.summary(), id="settings-sync-summary", classes="review-summary")
+            with VerticalScroll(id="settings-sync-scroll", classes="review-scroll"):
                 if losses := self.report.losses():
                     yield Static(Text(losses + "\n", style=DANGER), id="settings-sync-losses")
                 for file in self.report.files:

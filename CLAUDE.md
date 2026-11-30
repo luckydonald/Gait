@@ -37,6 +37,9 @@ The dashboard handles unavailable actions before delegating to `GaitApp.dashboar
 - The script owns the list of settings files and decides what a sync would drop or restore. Don't repeat those rules in Gait. When the signature or report shape of `api.sync` changes, raise `API_VERSION` on both sides.
 - `settle_settings` runs before `Sequencer.complete_step` writes the tree and before `continue_adopted`. A lossy result raises `SettingsReview`, and a choice only counts while the report matches the stored digest.
 - The library belongs to luckydonald/base. Commit changes to it here and in the base checkout.
+- `src/gait/core/memory_markers.py` imports `scripts/°base/git/hooks/commit/require_memory_delete_marker.py` the same way, through the loader in `base_scripts.py`. The script owns the memory folders and the marker format. When the signature or result of `check_message` changes, raise `API_VERSION` on both sides.
+- `settle_markers` runs after `settle_settings`, once the index is final. It adds markers for deletions of the original change, and raises `MemoryReview` for any other.
+- Two reviews can stop the same step, so answers have to survive the other review: see `settings_skipped` and `memory_confirmed`.
 
 ## Cleanup and continuation
 

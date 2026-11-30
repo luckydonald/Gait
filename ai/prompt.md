@@ -1939,3 +1939,48 @@ Again note down the current state (git, branches, commit hashes of the tips) of 
 
 Once you open a plan for me to review, I assume I can use the `ai-usage` folder again, removing the failed state.
 
+❯ Question answered.
+> <details><summary>
+>
+>> 1. The failed rebase is saved in ai/errors/2.*, so `ai-usage` is free again. When Gait replays a commit which deletes a memory file, when may it add the `Deleted Memory: <name>.md` line on its own?
+>> 2. How should Gait learn from the checkout's hook script which markers are missing?
+>
+> (click to expand)
+>
+> </summary>
+>
+>> **Replay** (1/2) <kbd>Single Select</kbd><br>
+>> The failed rebase is saved in ai/errors/2.*, so `ai-usage` is free again. When Gait replays a commit which deletes a memory file, when may it add the `Deleted Memory: <name>.md` line on its own?
+> - [x] 1\. If original deleted it (Recommended)
+>   - _Add it silently when the replayed commit already deleted that file. Deletions which only appear now (conflict resolution, settings sync, revert) stop for your confirmation._
+> - [ ] 2\. Always ask
+>   - _Every commit with a memory deletion stops and shows the files, including deletions already in the history. A long rebase may stop several times._
+> - [ ] 3\. Always add
+>   - _Never ask during a replay. Simplest, but an accidental deletion during conflict resolution passes the hook unnoticed._
+> - [ ] 4\. _Type something._
+>
+>> **Hook call** (2/2) <kbd>Single Select</kbd><br>
+>> How should Gait learn from the checkout's hook script which markers are missing?
+> - [ ] 1\. Run existing script (Recommended)
+>   - _Run `require_memory_delete_marker.py` on the message and read its `Deleted Memory:` output lines. No change to base, and it works on old destinations like the one in this failed rebase._
+> - [x] 2\. Add an API to base
+>   - _Like the settings sync: import a new public function from the script, committed here and in `../base`. Cleaner interface, but checkouts older than that base commit only get a warning._
+> - [ ] 3\. _Type something._
+>
+> </details>
+>
+
+❯ Continue the unfinished work from where it stopped. Resume each subagent that stopped partway with its existing ID, and have it continue from its saved progress. Don't redo finished work, interrupt anything still running, or restart what the user canceled. If a subagent can't be resumed, say so.
+
+❯ Plan accepted, auto mode.
+
+❯ Do not use screenshots that abundantly. They eat away a lot of tokens!
+
+❯ Task Notification:
+> - Task `bcpz98mhf` <kbd>completed</kbd>
+> - Tool `toolu_016fVnK4ty2ePBe9YF6KowLN`
+> - > Background command "Run the whole test suite in the background" completed (exit code 0)
+> - [Query (`87` chars, `87 B`)](output/agents/033.bcpz98mhf/prompt.md)
+> - [Answer (`644` chars, `644 B`)](output/agents/033.bcpz98mhf/result.md)
+> - [Raw log (`644` chars, `644 B`)](/private/tmp/claude-501/-Users-user--paseo-worktrees-3u8dsrzp-clumsy-mouse/cc076ac7-9df9-41f3-91f4-6e23e33e51db/tasks/bcpz98mhf.output)
+

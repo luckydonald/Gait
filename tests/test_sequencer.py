@@ -338,8 +338,8 @@ async def test_resume_after_git_commit_before_checkpoint(
     plan = await plan_for(repo, "rebase", "feature/clean")
     await seq.start(plan)
 
-    async def interrupt_after_commit(checkout: Repository, state: OperationState, sha: str) -> str:
-        await commit_step(checkout, state, sha)
+    async def interrupt_after_commit(checkout: Repository, state: OperationState, sha: str, message: str) -> str:
+        await commit_step(checkout, state, sha, message)
         raise asyncio.CancelledError
 
     with monkeypatch.context() as patch:

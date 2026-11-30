@@ -9,6 +9,7 @@ from rich.console import Console
 from rich.text import Text
 
 from gait.core.continuation import ContinueResult, Unresolved, pending_sha
+from gait.core.memory_markers import MemoryReview
 from gait.core.replay_worktrees import DestinationMoved
 from gait.core.settings_sync import SettingsReview
 from gait.core.shorten import shortest_path
@@ -97,11 +98,16 @@ def continuation_report(result: ContinueResult) -> Text:
             line += " " + ", ".join(f"{path} auto-merged" for path in notes) + "."
         if synced := after.settings_synced.get(sha):
             line += f" Settings synced: {', '.join(synced)}."
+        if markers := after.memory_markers.get(sha):
+            line += f" Added to the message: {', '.join(markers)}."
         text.append(line + "\n", style="green")
     # Operations started with Git don't record their replayed commits.
     for sha, synced in after.settings_synced.items():
         if sha not in after.replayed and synced != before.settings_synced.get(sha):
             text.append(f"gait: settings synced: {', '.join(synced)}.\n", style="green")
+    for sha, markers in after.memory_markers.items():
+        if sha not in after.replayed and markers != before.memory_markers.get(sha):
+            text.append(f"gait: added to the message: {', '.join(markers)}.\n", style="green")
     if result.unresolved:
         description = describe(after)
         if pending_sha(before) == pending_sha(after) and result.subject:
@@ -129,14 +135,32 @@ def destination_moved_report(error: DestinationMoved, path: Path) -> Text:
     return text
 
 
+def append_diff(text: Text, diff: str) -> None:
+    for line in diff.splitlines():
+        style = "green" if line.startswith("+") else "red" if line.startswith("-") else ""
+        text.append(line + "\n", style=style)
+
+
+def memory_review_report(review: MemoryReview, path: Path) -> Text:
+    argument = f" {shlex.quote(str(path))}" if path != Path.cwd() else ""
+    text = Text("gait: this commit deletes memory files which the original change kept.\n", style="yellow")
+    for item in review.markers:
+        text.append(f"  {item.marker}\n")
+        for deleted in item.paths:
+            text.append(f"    {deleted}\n")
+    text.append("\n")
+    append_diff(text, review.diff)
+    text.append(f"\n  gait continue --confirm-memory-deletion{argument}    add the markers and commit\n")
+    text.append(f"  gait abort{argument}                                 restore the original branch")
+    return text
+
+
 def settings_review_report(review: SettingsReview, path: Path) -> Text:
     argument = f" {shlex.quote(str(path))}" if path != Path.cwd() else ""
     text = Text("gait: syncing the AI tool settings would drop or restore entries.\n", style="yellow")
     text.append(indent(review.report.losses(), "  ") + "\n\n")
     for file in review.report.files:
-        for line in file.diff.splitlines():
-            style = "green" if line.startswith("+") else "red" if line.startswith("-") else ""
-            text.append(line + "\n", style=style)
+        append_diff(text, file.diff)
     text.append(f"\n  gait continue --sync-settings{argument}         apply this sync and commit\n")
     text.append(f"  gait continue --skip-settings-sync{argument}    commit without it\n")
     text.append(f"  gait abort{argument}                            restore the original branch")

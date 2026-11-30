@@ -14,12 +14,11 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from gait.core.base_scripts import load_library
+from gait.core.base_scripts import api_function, load_script, uses_base
 from gait.core.git.repo import Repository
 from gait.core.operation import OperationError
 from gait.core.state import OperationState
 
-BASE_REF = "refs/remotes/base/base"
 SYNC_LIBRARY = Path("scripts/°base/ai/settings/°settings_lib")
 API_VERSION = 1
 
@@ -82,13 +81,8 @@ class SettingsReview(OperationError):
 
 def call_library(root: Path, *, apply: bool) -> SettingsReport:
     # The working directory belongs to the whole process, so this stays synchronous and restores it.
-    with contextlib.chdir(root), contextlib.redirect_stdout(io.StringIO()), load_library(root / SYNC_LIBRARY) as api:
-        version: object = getattr(api, "API_VERSION", None)
-        if version != API_VERSION:
-            raise OperationError(f"Gait needs version {API_VERSION} of the script's API, this checkout has {version!r}.")
-        function: object = getattr(api, "sync", None)
-        if not callable(function):
-            raise OperationError("The script's API has no sync function.")
+    with contextlib.chdir(root), contextlib.redirect_stdout(io.StringIO()), load_script(root / SYNC_LIBRARY, "api") as api:
+        function = api_function(api, API_VERSION, "sync")
         inspect.signature(function).bind(root, apply=apply)
         result: object = function(root, apply=apply)
     return SettingsReport.model_validate(result)
@@ -100,8 +94,7 @@ async def sync_settings(repo: Repository, *, apply: bool) -> SettingsSync:
         library = repo.root / SYNC_LIBRARY
         if not library.is_dir():
             return SettingsSync()
-        base = await repo.git.run("show-ref", "--verify", "--quiet", BASE_REF, check=False)
-        if base.returncode:
+        if not await uses_base(repo):
             return SettingsSync()
         if not (library / "api.py").is_file():
             return SettingsSync(warning="Gait could not sync the settings: this checkout's script is too old. Update base/base.")
@@ -114,15 +107,20 @@ async def settle_settings(repo: Repository, state: OperationState, sha: str, cho
     """Sync the settings before committing step `sha`. Returns a warning to show if that commit then fails.
 
     Raises `SettingsReview` unless nothing gets lost or `choice` answers the review of exactly this result.
+    A "skip" answer stays valid until a commit was attempted, so that another review can interrupt the step.
     """
     preview = await sync_settings(repo, apply=False)
     if not preview.report.files:
         return preview.warning
     if preview.report.lossy:
-        if choice is None or state.settings_review != preview.report.digest:
-            state.settings_review = preview.report.digest
+        digest = preview.report.digest
+        if choice is None and state.settings_skipped == digest:
+            return ""
+        if choice is None or state.settings_review != digest:
+            state.settings_review = digest
             raise SettingsReview(preview.report)
         if choice == "skip":
+            state.settings_skipped = digest
             return ""
     applied = await sync_settings(repo, apply=True)
     if paths := applied.report.committed_paths:

@@ -8,8 +8,9 @@ from uuid import uuid4
 from gait.core.backup import create_backup_tag
 from gait.core.git.repo import Repository
 from gait.core.git.runner import CommandError
+from gait.core.memory_markers import settle_markers
 from gait.core.operation import OperationError, OperationPlan
-from gait.core.replay_apply import apply_step, commit_step, retry_prompts
+from gait.core.replay_apply import apply_step, commit_message, commit_step, retry_prompts
 from gait.core.replay_autostash import capture_autostash, restore_autostash
 from gait.core.replay_worktrees import (
     FAST_FORWARD_DESTINATION,
@@ -35,6 +36,7 @@ class RunControl:
     pause_after_commit: bool = False
     notify: Callable[[OperationState], None] | None = field(default=None)
     settings_choice: SettingsChoice | None = None
+    confirm_memory: bool = False
 
 
 class Sequencer:
@@ -180,15 +182,21 @@ class Sequencer:
     async def complete_step(self, checkout: Repository, state: OperationState, sha: str, control: RunControl) -> None:
         head = await checkout.resolve("HEAD")
         if head == state.step_head:
-            warning = await settle_settings(checkout, state, sha, control.settings_choice)
+            settings_warning = await settle_settings(checkout, state, sha, control.settings_choice)
+            message = await commit_message(checkout, state, sha)
+            memory = await settle_markers(checkout, state, sha, message, confirmed=control.confirm_memory)
             state.step_tree = (await checkout.git.text("write-tree")).strip()
             self.save(state, control)
             try:
-                head = await commit_step(checkout, state, sha)
+                head = await commit_step(checkout, state, sha, memory.result.message)
             except CommandError as error:
-                if not warning:
+                state.settings_skipped = ""
+                warnings = [text for text in (settings_warning, memory.warning) if text]
+                if not warnings:
                     raise
-                raise OperationError(f"{error}\n{warning}") from error
+                raise OperationError("\n".join((str(error), *warnings))) from error
+            if memory.result.markers:
+                state.memory_markers[sha] = list(memory.result.markers)
         else:
             commit = (await checkout.log(head, 1))[0]
             tree = (await checkout.git.text("rev-parse", f"{head}^{{tree}}")).strip()
@@ -200,6 +208,9 @@ class Sequencer:
         state.step_head = ""
         state.step_tree = ""
         state.settings_review = ""
+        state.settings_skipped = ""
+        state.memory_review = ""
+        state.memory_confirmed = ""
         state.phase = "paused" if control.pause_after_commit else "ready"
         self.save(state, control)
 
@@ -281,6 +292,10 @@ class Sequencer:
             state.pause_files.clear()
             state.settings_synced.clear()
             state.settings_review = ""
+            state.settings_skipped = ""
+            state.memory_markers.clear()
+            state.memory_review = ""
+            state.memory_confirmed = ""
             state.last_error = ""
             state.phase = "ready"
             self.store.save_operation(state)

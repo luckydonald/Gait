@@ -26,6 +26,7 @@ from gait.core.fetch import FetchReport
 from gait.core.git.details import CommitDetails, commit_details, commit_patch
 from gait.core.git.repo import Branch, Commit, Repository
 from gait.core.git.runner import CommandError
+from gait.core.memory_markers import MemoryReview
 from gait.core.replay_worktrees import FAST_FORWARD_DESTINATION, DestinationMoved, DirtyCheckout, operation_checkout
 from gait.core.operation import OperationError, OperationPlan
 from gait.core.pull import (
@@ -47,6 +48,7 @@ from gait.ui.dialogs.base_direction import BaseDirectionDialog
 from gait.ui.dialogs.cherry import CherryDialog, CherryRequest
 from gait.ui.dialogs.confirm import ConfirmDialog
 from gait.ui.dialogs.help import HelpDialog
+from gait.ui.dialogs.memory_delete import MemoryDeleteDialog
 from gait.ui.dialogs.resume import ResumeAction, ResumeDialog
 from gait.ui.dialogs.settings_sync import SettingsSyncDialog
 from gait.ui.dialogs.whole_file import WholeFilePicker
@@ -227,9 +229,11 @@ class GaitApp(App[None]):
         elif choice == "check" and isinstance(self.screen, GaitScreen):
             await self.run_continue_check(self.screen)
 
-    async def run_continue_check(self, screen: GaitScreen, settings_choice: SettingsChoice | None = None) -> None:
+    async def run_continue_check(
+        self, screen: GaitScreen, settings_choice: SettingsChoice | None = None, *, confirm_memory: bool = False,
+    ) -> None:
         try:
-            result = await continue_operation(self.view.repo, settings_choice)
+            result = await continue_operation(self.view.repo, settings_choice, confirm_memory=confirm_memory)
         except DestinationMoved:
             state = Sequencer(self.view.repo).active_state()
             self.operation = state
@@ -244,6 +248,16 @@ class GaitApp(App[None]):
 
             screen.reason("The AI tool settings sync needs your decision.")
             self.push_screen(SettingsSyncDialog(review.report), decided)
+            return
+        except MemoryReview as review:
+            self.operation = StateStore(self.view.repo).load_operation()
+
+            async def confirmed(accepted: bool | None) -> None:
+                if accepted:
+                    await self.run_continue_check(screen, confirm_memory=True)
+
+            screen.reason("A memory deletion needs your confirmation.")
+            self.push_screen(MemoryDeleteDialog(review), confirmed)
             return
         except (OSError, RuntimeError, ValueError) as error:
             screen.reason(str(error))

@@ -242,7 +242,7 @@ async def test_preview_writes_nothing_and_leaves_no_trace(
     assert not preview.warning and not preview.report.lossy
     assert {SHARED, RULES} <= set(preview.report.committed_paths)
     assert "make" not in (settings_repo.main / SHARED).read_text(encoding="utf-8")
-    assert not [name for name in set(sys.modules) - modules if "settings_lib" in name]
+    assert not [name for name in set(sys.modules) - modules if name.startswith("gait_base_script")]
     assert not list(settings_repo.main.rglob("__pycache__"))
     assert (os.getcwd(), sys.dont_write_bytecode) == (directory, write_bytecode)
     assert capsys.readouterr() == ("", "")
@@ -293,7 +293,7 @@ async def test_unusable_script_only_warns(settings_repo: SettingsRepo, api: str 
 
     assert expected in result.warning and not result.report.files
     assert os.getcwd() == directory
-    assert not [name for name in sys.modules if name.startswith("gait_settings_lib")]
+    assert not [name for name in sys.modules if name.startswith("gait_base_script")]
 
 
 async def test_broken_script_commits_anyway_or_explains_the_failed_hook(settings_repo: SettingsRepo) -> None:
