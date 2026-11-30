@@ -26,6 +26,7 @@ from gait.core.fetch import FetchReport
 from gait.core.git.details import CommitDetails, commit_details, commit_patch
 from gait.core.git.repo import Branch, Commit, Repository
 from gait.core.git.runner import CommandError
+from gait.core.commit_trailers import TrailerChoice, TrailerReview
 from gait.core.memory_markers import MemoryReview
 from gait.core.replay_worktrees import FAST_FORWARD_DESTINATION, DestinationMoved, DirtyCheckout, operation_checkout
 from gait.core.operation import OperationError, OperationPlan
@@ -51,6 +52,7 @@ from gait.ui.dialogs.help import HelpDialog
 from gait.ui.dialogs.memory_delete import MemoryDeleteDialog
 from gait.ui.dialogs.resume import ResumeAction, ResumeDialog
 from gait.ui.dialogs.settings_sync import SettingsSyncDialog
+from gait.ui.dialogs.trailer_remove import TrailerRemoveDialog
 from gait.ui.dialogs.whole_file import WholeFilePicker
 from gait.ui.screens.base import HELP, QUIT, GaitScreen
 from gait.ui.screens.browser import FileBrowser
@@ -231,9 +233,12 @@ class GaitApp(App[None]):
 
     async def run_continue_check(
         self, screen: GaitScreen, settings_choice: SettingsChoice | None = None, *, confirm_memory: bool = False,
+        trailer_choice: TrailerChoice | None = None,
     ) -> None:
         try:
-            result = await continue_operation(self.view.repo, settings_choice, confirm_memory=confirm_memory)
+            result = await continue_operation(
+                self.view.repo, settings_choice, confirm_memory=confirm_memory, trailer_choice=trailer_choice,
+            )
         except DestinationMoved:
             state = Sequencer(self.view.repo).active_state()
             self.operation = state
@@ -258,6 +263,16 @@ class GaitApp(App[None]):
 
             screen.reason("A memory deletion needs your confirmation.")
             self.push_screen(MemoryDeleteDialog(review), confirmed)
+            return
+        except TrailerReview as review:
+            self.operation = StateStore(self.view.repo).load_operation()
+
+            async def removal(choice: TrailerChoice | None) -> None:
+                if choice:
+                    await self.run_continue_check(screen, trailer_choice=choice)
+
+            screen.reason("The commit message hook rejects some lines.")
+            self.push_screen(TrailerRemoveDialog(review), removal)
             return
         except (OSError, RuntimeError, ValueError) as error:
             screen.reason(str(error))

@@ -76,6 +76,10 @@ class OperationState(BaseModel):
     memory_markers: dict[str, list[str]] = Field(default_factory=dict)
     memory_review: str = ""
     memory_confirmed: str = ""
+    trailers_removed: dict[str, list[str]] = Field(default_factory=dict)
+    trailer_review: str = ""
+    trailer_confirmed: str = ""
+    trailer_remove_all: bool = False
     last_error: str = ""
     replayed: dict[str, str] = Field(default_factory=dict)
     paused_at: str = ""

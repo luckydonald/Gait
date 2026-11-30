@@ -1,0 +1,1 @@
+Background command "Continue the rebase with the edited messages" completed (exit code 0)

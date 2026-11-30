@@ -1,0 +1,1 @@
+Background command "Run the full test suite and base hook tests" completed (exit code 0)

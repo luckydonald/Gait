@@ -6,6 +6,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from gait.core.backup import create_backup_tag
+from gait.core.commit_trailers import TrailerChoice, review_rejection, settle_trailers
 from gait.core.git.repo import Repository
 from gait.core.git.runner import CommandError
 from gait.core.memory_markers import settle_markers
@@ -37,6 +38,7 @@ class RunControl:
     notify: Callable[[OperationState], None] | None = field(default=None)
     settings_choice: SettingsChoice | None = None
     confirm_memory: bool = False
+    trailer_choice: TrailerChoice | None = None
 
 
 class Sequencer:
@@ -184,19 +186,27 @@ class Sequencer:
         if head == state.step_head:
             settings_warning = await settle_settings(checkout, state, sha, control.settings_choice)
             message = await commit_message(checkout, state, sha)
-            memory = await settle_markers(checkout, state, sha, message, confirmed=control.confirm_memory)
+            trailers = await settle_trailers(checkout, state, sha, message, control.trailer_choice)
+            memory = await settle_markers(checkout, state, sha, trailers.message, confirmed=control.confirm_memory)
             state.step_tree = (await checkout.git.text("write-tree")).strip()
             self.save(state, control)
             try:
                 head = await commit_step(checkout, state, sha, memory.result.message)
             except CommandError as error:
+                # A trailer review keeps the settings answer, as the retry only changes the message.
+                trailer_warning = await review_rejection(
+                    checkout, state, sha, memory.result.message, error,
+                    more=state.kind != "merge" and state.index + 1 < len(state.commits),
+                )
                 state.settings_skipped = ""
-                warnings = [text for text in (settings_warning, memory.warning) if text]
+                warnings = [text for text in (settings_warning, memory.warning, trailer_warning) if text]
                 if not warnings:
                     raise
                 raise OperationError("\n".join((str(error), *warnings))) from error
             if memory.result.markers:
                 state.memory_markers[sha] = list(memory.result.markers)
+            if trailers.removed:
+                state.trailers_removed[sha] = list(trailers.removed)
         else:
             commit = (await checkout.log(head, 1))[0]
             tree = (await checkout.git.text("rev-parse", f"{head}^{{tree}}")).strip()
@@ -211,6 +221,8 @@ class Sequencer:
         state.settings_skipped = ""
         state.memory_review = ""
         state.memory_confirmed = ""
+        state.trailer_review = ""
+        state.trailer_confirmed = ""
         state.phase = "paused" if control.pause_after_commit else "ready"
         self.save(state, control)
 
@@ -296,6 +308,9 @@ class Sequencer:
             state.memory_markers.clear()
             state.memory_review = ""
             state.memory_confirmed = ""
+            state.trailers_removed.clear()
+            state.trailer_review = ""
+            state.trailer_confirmed = ""
             state.last_error = ""
             state.phase = "ready"
             self.store.save_operation(state)

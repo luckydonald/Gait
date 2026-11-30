@@ -1,12 +1,14 @@
 """Read and continue operations started by the Git CLI."""
 
+from dataclasses import dataclass
 from pathlib import Path
 from uuid import uuid4
 
+from gait.core.commit_trailers import TrailerChoice, TrailerReview, review_rejection, settle_trailers
 from gait.core.git.inprogress import GitOperation, detect_operation
 from gait.core.git.repo import Repository
 from gait.core.git.runner import CommandError
-from gait.core.memory_markers import MemoryCheck, MemoryReview, MessageCheck, settle_markers
+from gait.core.memory_markers import MemoryReview, settle_markers
 from gait.core.operation import OperationError
 from gait.core.replay_worktrees import operation_checkout
 from gait.core.settings_sync import SettingsChoice, SettingsReview, settle_settings
@@ -78,21 +80,41 @@ async def adopt_operation(repo: Repository, path: Path) -> OperationState:
         return state
 
 
-async def mark_merge_message(repo: Repository, state: OperationState, confirmed: bool) -> MemoryCheck:
-    """Complete the message which `git … --continue` is going to commit."""
+@dataclass(frozen=True, slots=True)
+class MergeMessage:
+    """What `git … --continue` is going to commit, after Gait completed it."""
+
+    text: str = ""
+    markers: tuple[str, ...] = ()
+    removed: tuple[str, ...] = ()
+    warning: str = ""
+
+
+async def complete_merge_message(
+    repo: Repository, state: OperationState, confirmed: bool, trailer_choice: TrailerChoice | None,
+) -> MergeMessage:
     path = repo.git_dir / "MERGE_MSG"
     try:
         message = path.read_text(encoding="utf-8")
     except (OSError, UnicodeError):
-        return MemoryCheck(MessageCheck(missing=(), message=""))
-    check = await settle_markers(repo, state, state.source_head, message, confirmed=confirmed)
-    if check.result.missing:
+        return MergeMessage()
+    trailers = await settle_trailers(repo, state, state.source_head, message, trailer_choice)
+    check = await settle_markers(repo, state, state.source_head, trailers.message, confirmed=confirmed)
+    if check.result.message != message:
         atomic_write(path, check.result.message)
-    return check
+    return MergeMessage(check.result.message, check.result.markers, trailers.removed, check.warning)
+
+
+def record_message(state: OperationState, sha: str, message: MergeMessage) -> None:
+    if message.markers:
+        state.memory_markers[sha] = list(message.markers)
+    if message.removed:
+        state.trailers_removed[sha] = list(message.removed)
 
 
 async def continue_adopted(
     repo: Repository, state: OperationState, settings_choice: SettingsChoice | None = None, *, confirm_memory: bool = False,
+    trailer_choice: TrailerChoice | None = None,
 ) -> OperationState:
     store = StateStore(repo)
     with store.operation_lock():
@@ -104,7 +126,7 @@ async def continue_adopted(
         if (await checkout.status()).unmerged:
             return current
         if operation is not None:
-            markers: tuple[str, ...] = ()
+            completed = MergeMessage()
             try:
                 settings_warning = await settle_settings(checkout, current, current.source_head, settings_choice)
                 pending = current.edits.get("merge" if current.kind == "merge" else current.source_head)
@@ -125,11 +147,9 @@ async def continue_adopted(
                         "GIT_COMMITTER_DATE": pending.committer_date,
                     }
                     env.update({key: value for key, value in values.items() if value is not None})
-                memory_warning = ""
                 # `git rebase --continue` doesn't run the commit-msg hook.
                 if current.kind != "rebase":
-                    memory = await mark_merge_message(checkout, current, confirm_memory)
-                    markers, memory_warning = memory.result.markers, memory.warning
+                    completed = await complete_merge_message(checkout, current, confirm_memory, trailer_choice)
             except (SettingsReview, MemoryReview) as error:
                 current.last_error = str(error)
                 store.save_operation(current)
@@ -147,23 +167,36 @@ async def continue_adopted(
                 next_state.resolutions = current.resolutions
                 next_state.settings_synced = current.settings_synced
                 next_state.memory_markers = current.memory_markers
-                if markers:
-                    next_state.memory_markers[current.source_head] = list(markers)
+                next_state.trailers_removed = current.trailers_removed
+                next_state.trailer_remove_all = current.trailer_remove_all
+                record_message(next_state, current.source_head, completed)
                 store.save_operation(next_state)
                 return next_state
             if result.returncode:
+                failure = CommandError(result)
+                trailer_warning = ""
+                if current.kind != "rebase":
+                    try:
+                        trailer_warning = await review_rejection(
+                            checkout, current, current.source_head, completed.text, failure, more=False,
+                        )
+                    except TrailerReview as review:
+                        current.last_error = str(review)
+                        store.save_operation(current)
+                        raise
                 current.settings_skipped = ""
                 store.save_operation(current)
-                if warnings := [text for text in (settings_warning, memory_warning) if text]:
-                    raise OperationError("\n".join((str(CommandError(result)), *warnings)))
-                raise CommandError(result)
-            if markers:
-                current.memory_markers[current.source_head] = list(markers)
+                if warnings := [text for text in (settings_warning, completed.warning, trailer_warning) if text]:
+                    raise OperationError("\n".join((str(failure), *warnings)))
+                raise failure
+            record_message(current, current.source_head, completed)
         current.phase = "completed"
         current.settings_review = ""
         current.settings_skipped = ""
         current.memory_review = ""
         current.memory_confirmed = ""
+        current.trailer_review = ""
+        current.trailer_confirmed = ""
         current.result_head = await checkout.resolve("HEAD")
         store.save_operation(current)
         return current

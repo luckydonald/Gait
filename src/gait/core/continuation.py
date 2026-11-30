@@ -7,6 +7,7 @@ from pathlib import Path
 
 from gait.core.abort import find_git_operation
 from gait.core.adopt import adopt_operation, adopted_state, continue_adopted
+from gait.core.commit_trailers import TrailerChoice
 from gait.core.conflicts.files import file_digest, file_target, read_image, text_content
 from gait.core.conflicts.parse import OPEN, parse_conflicts
 from gait.core.conflicts.session import stage_external_resolutions
@@ -127,6 +128,7 @@ async def read_status(repo: Repository) -> tuple[OperationState | None, tuple[Un
 
 async def continue_operation(
     repo: Repository, settings_choice: SettingsChoice | None = None, *, confirm_memory: bool = False,
+    trailer_choice: TrailerChoice | None = None,
 ) -> ContinueResult:
     store = StateStore(repo)
     state = store.load_operation()
@@ -161,9 +163,11 @@ async def continue_operation(
     if state.kind == "patch":
         after = await advance_transfer(repo)
     elif state.adopted:
-        after = await continue_adopted(repo, state, settings_choice, confirm_memory=confirm_memory)
+        after = await continue_adopted(
+            repo, state, settings_choice, confirm_memory=confirm_memory, trailer_choice=trailer_choice,
+        )
     else:
-        control = RunControl(settings_choice=settings_choice, confirm_memory=confirm_memory)
+        control = RunControl(settings_choice=settings_choice, confirm_memory=confirm_memory, trailer_choice=trailer_choice)
         after = await Sequencer(repo).advance(control, resume=True)
     unresolved = await list_unresolved(await operation_repo(repo, after)) if after.phase == "conflict" else ()
     return ContinueResult(before, after, subject, unresolved)

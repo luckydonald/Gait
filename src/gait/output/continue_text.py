@@ -8,6 +8,7 @@ from textwrap import indent
 from rich.console import Console
 from rich.text import Text
 
+from gait.core.commit_trailers import TrailerReview
 from gait.core.continuation import ContinueResult, Unresolved, pending_sha
 from gait.core.memory_markers import MemoryReview
 from gait.core.replay_worktrees import DestinationMoved
@@ -100,6 +101,8 @@ def continuation_report(result: ContinueResult) -> Text:
             line += f" Settings synced: {', '.join(synced)}."
         if markers := after.memory_markers.get(sha):
             line += f" Added to the message: {', '.join(markers)}."
+        if removed := after.trailers_removed.get(sha):
+            line += f" Removed from the message: {', '.join(removed)}."
         text.append(line + "\n", style="green")
     # Operations started with Git don't record their replayed commits.
     for sha, synced in after.settings_synced.items():
@@ -108,6 +111,9 @@ def continuation_report(result: ContinueResult) -> Text:
     for sha, markers in after.memory_markers.items():
         if sha not in after.replayed and markers != before.memory_markers.get(sha):
             text.append(f"gait: added to the message: {', '.join(markers)}.\n", style="green")
+    for sha, removed in after.trailers_removed.items():
+        if sha not in after.replayed and removed != before.trailers_removed.get(sha):
+            text.append(f"gait: removed from the message: {', '.join(removed)}.\n", style="green")
     if result.unresolved:
         description = describe(after)
         if pending_sha(before) == pending_sha(after) and result.subject:
@@ -152,6 +158,20 @@ def memory_review_report(review: MemoryReview, path: Path) -> Text:
     append_diff(text, review.diff)
     text.append(f"\n  gait continue --confirm-memory-deletion{argument}    add the markers and commit\n")
     text.append(f"  gait abort{argument}                                 restore the original branch")
+    return text
+
+
+def trailer_review_report(review: TrailerReview, path: Path) -> Text:
+    argument = f" {shlex.quote(str(path))}" if path != Path.cwd() else ""
+    text = Text("gait: the commit message hook rejects some lines of this message.\n", style="yellow")
+    for line in review.removed:
+        text.append(f"  - {line}\n", style="red")
+    text.append("\nThe message without them:\n")
+    text.append(indent(review.message.rstrip("\n"), "  ") + "\n\n")
+    text.append(f"  gait continue --remove-trailers{argument}        remove them and commit\n")
+    if review.more:
+        text.append(f"  gait continue --remove-all-trailers{argument}    also remove them from all further commits\n")
+    text.append(f"  gait abort{argument}                            restore the original branch")
     return text
 
 

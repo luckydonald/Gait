@@ -107,6 +107,23 @@ gait continue --confirm-memory-deletion
 **commit staged…** in the checkout changes screen lists the lines it will add below your message.
 Patch transfers and rebases started with Git are left unchanged, because `git am` and `git rebase --continue` don't run the commit message hook.
 
+### Commit message trailers
+
+The base repository also rejects commit messages containing `Co-Authored-By` or `Claude-Session`, which older commits often do.
+When such a commit fails in a rebase, merge or cherry-pick, Gait shows the lines it would remove and the message which is left.
+Choose **remove and commit**, or **remove from all further commits** to not be asked again during this operation.
+In the shell, run one of these.
+
+```sh
+gait continue --remove-trailers
+gait continue --remove-all-trailers
+```
+
+Only lines which start with the trailer name are removed, never the subject line.
+If the message mentions a trailer anywhere else, Gait says so with the failure and changes nothing.
+As with the memory markers, the checkout's own hook script decides, so it has to offer `check_message`.
+Patch transfers and rebases started with Git don't run this hook.
+
 ## Develop
 
 ```sh

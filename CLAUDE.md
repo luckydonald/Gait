@@ -39,7 +39,9 @@ The dashboard handles unavailable actions before delegating to `GaitApp.dashboar
 - The library belongs to luckydonald/base. Commit changes to it here and in the base checkout.
 - `src/gait/core/memory_markers.py` imports `scripts/°base/git/hooks/commit/require_memory_delete_marker.py` the same way, through the loader in `base_scripts.py`. The script owns the memory folders and the marker format. When the signature or result of `check_message` changes, raise `API_VERSION` on both sides.
 - `settle_markers` runs after `settle_settings`, once the index is final. It adds markers for deletions of the original change, and raises `MemoryReview` for any other.
-- Two reviews can stop the same step, so answers have to survive the other review: see `settings_skipped` and `memory_confirmed`.
+- `src/gait/core/commit_trailers.py` imports `scripts/°base/git/hooks/commit/reject_co_authored_by.py` in the same way. The script owns the trailer names and which lines get removed, with its own `API_VERSION`.
+- `review_rejection` raises `TrailerReview` only after a commit failed with the script's rejection text, so a checkout without the hook is never asked. `settle_trailers` applies the answer before `settle_markers`.
+- Several reviews can stop the same step, so answers have to survive the other reviews: see `settings_skipped`, `memory_confirmed` and `trailer_confirmed`.
 
 ## Cleanup and continuation
 

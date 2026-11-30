@@ -74,6 +74,8 @@ class OperationResult(BindingLabels, GaitScreen):
                 text.append(f"\n ✓ AI tool settings synced in {len(state.settings_synced)} commit(s)")
             if state.memory_markers:
                 text.append(f"\n ✓ memory deletion markers added in {len(state.memory_markers)} commit(s)")
+            if state.trailers_removed:
+                text.append(f"\n ✓ trailer lines removed from {len(state.trailers_removed)} commit message(s)")
             return text
         if state.kind == "rebase":
             count = len(state.commits)
@@ -91,6 +93,8 @@ class OperationResult(BindingLabels, GaitScreen):
             text.append(f" ✓ AI tool settings synced in {len(state.settings_synced)} commit(s)\n")
         if state.memory_markers:
             text.append(f" ✓ memory deletion markers added in {len(state.memory_markers)} commit(s)\n")
+        if state.trailers_removed:
+            text.append(f" ✓ trailer lines removed from {len(state.trailers_removed)} commit message(s)\n")
         if state.manual_conflicts:
             text.append(f" ✓ {len(state.manual_conflicts)} conflict step(s) resolved manually\n")
         if stash := state.autostash:

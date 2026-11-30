@@ -1,0 +1,1 @@
+Background command "Apply the second sync and continue the rebase" completed (exit code 0)

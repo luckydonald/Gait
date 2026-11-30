@@ -11,6 +11,7 @@ from textual.events import ScreenResume
 from textual.widgets import Static
 from textual.worker import Worker
 
+from gait.core.commit_trailers import TrailerChoice, TrailerReview
 from gait.core.git.repo import Commit
 from gait.core.memory_markers import MemoryReview
 from gait.core.replay_worktrees import DestinationMoved, DirtyCheckout
@@ -22,6 +23,7 @@ from gait.core.transfer import advance_transfer
 from gait.ui.dialogs.confirm import ConfirmDialog
 from gait.ui.dialogs.memory_delete import MemoryDeleteDialog
 from gait.ui.dialogs.settings_sync import SettingsSyncDialog
+from gait.ui.dialogs.trailer_remove import TrailerRemoveDialog
 from gait.ui.screens.base import GaitScreen
 from gait.ui.theme import DANGER, OPERATION, PASEO, SHA, SPINNER
 from gait.ui.widgets.chrome import BindingLabels, TitleBar
@@ -61,6 +63,8 @@ class Progress(BindingLabels, GaitScreen):
         self.showed_settings_review = False
         self.memory_review: MemoryReview | None = None
         self.showed_memory_review = False
+        self.trailer_review: TrailerReview | None = None
+        self.showed_trailer_review = False
         self.showed_checkout = False
         self.routed_conflict = False
 
@@ -109,10 +113,13 @@ class Progress(BindingLabels, GaitScreen):
 
     def launch(
         self, *, resume: bool = False, autostash: Path | None = None, settings_choice: SettingsChoice | None = None,
-        confirm_memory: bool = False,
+        confirm_memory: bool = False, trailer_choice: TrailerChoice | None = None,
     ) -> None:
         self.control.settings_choice = settings_choice
         self.control.confirm_memory = confirm_memory
+        self.control.trailer_choice = trailer_choice
+        self.trailer_review = None
+        self.showed_trailer_review = False
         self.settings_review = None
         self.showed_settings_review = False
         self.memory_review = None
@@ -142,6 +149,8 @@ class Progress(BindingLabels, GaitScreen):
             self.settings_review = error
         except MemoryReview as error:
             self.memory_review = error
+        except TrailerReview as error:
+            self.trailer_review = error
         except (OSError, RuntimeError, ValueError) as error:
             self.failure = str(error)
         self.route_settled()
@@ -172,6 +181,11 @@ class Progress(BindingLabels, GaitScreen):
             if not self.showed_memory_review:
                 self.showed_memory_review = True
                 self.gait.push_screen(MemoryDeleteDialog(self.memory_review), self.confirm_deletion)
+        elif self.trailer_review:
+            self.reason("The commit message hook rejects some lines.\n c) review")
+            if not self.showed_trailer_review:
+                self.showed_trailer_review = True
+                self.gait.push_screen(TrailerRemoveDialog(self.trailer_review), self.confirm_removal)
         elif self.blocked_checkout:
             self.reason(f"{self.blocked_checkout}\n d) checkout changes  c) retry")
             if not self.showed_checkout:
@@ -209,6 +223,10 @@ class Progress(BindingLabels, GaitScreen):
     def confirm_deletion(self, confirmed: bool | None) -> None:
         if confirmed:
             self.launch(resume=True, confirm_memory=True)
+
+    def confirm_removal(self, choice: TrailerChoice | None) -> None:
+        if choice:
+            self.launch(resume=True, trailer_choice=choice)
 
     def record(self, state: OperationState) -> None:
         self.operation = state
@@ -276,6 +294,9 @@ class Progress(BindingLabels, GaitScreen):
         if markers := self.operation.memory_markers.get(sha):
             noun = "marker" if len(markers) == 1 else "markers"
             text.append(f"   {len(markers)} memory deletion {noun} added", style=f"dim {PASEO}")
+        if removed := self.operation.trailers_removed.get(sha):
+            noun = "line" if len(removed) == 1 else "lines"
+            text.append(f"   {len(removed)} trailer {noun} removed", style=f"dim {PASEO}")
 
     def scroll_checkpoint(self) -> None:
         if self.gait.screen is not self or not self.query("#progress-scroll"):
@@ -327,7 +348,8 @@ class Progress(BindingLabels, GaitScreen):
             )
 
     async def action_advance_conflict(self, autostash: Path | None = None) -> None:
-        blocked = self.blocked_checkout or self.destination_moved or self.settings_review or self.memory_review
+        reviews = self.settings_review or self.memory_review or self.trailer_review
+        blocked = self.blocked_checkout or self.destination_moved or reviews
         if not self.running and (self.operation.phase == "conflict" or blocked):
             self.launch(resume=True, autostash=autostash)
 
